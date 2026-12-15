@@ -9,11 +9,12 @@
   Aufzeichnung `src/gui/tests/demo.rs`: eine Minute Heimnetz mit DNS, TLS mit SNI, HTTP-Download mit einem Segment außer der
   Reihe, NTP, mDNS; Namen unter `example`, äußere Adressen von IANA/ICANN (die Dokumentationsbereiche aus RFC 5737 gelten beim
   Lesen einer Datei als lokal, dann gäbe es keinen eingehenden Verkehr). Der Test wartet 5 s auf die Rückwärtsauflösung im Netz
-  (Namen wie `iana.org`). Windows-Installer: vom Tag bauen und mit `dev/release.sh --add-windows` hinzufügen (`docs/windows.md` „0.5.6“).
+  (Namen wie `iana.org`). **Signierter Windows-Installer am 2026-12-15 hinzugefügt** (vom Tag mit Rust 1.100.0, Tests grün,
+  `dumpbin` ohne `vertdll.dll`, Prüfliste von Hand und Update über 0.5.5 beim Nutzer ohne Probleme; `docs/windows.md` „0.5.6“).
 - **Test-Paket 0.5.6** (2026-12-15, auf Ansage des Nutzers): Version in `Cargo.toml` und `capture/Cargo.toml` auf 0.5.6 (0.5.5 war
   das Windows-Test-Paket), `dev/build-deb.sh` → `target/debian/openpacketmon_0.5.6-1_amd64.deb` (SHA-256 `d09adf7c…0d28aced`), installieren
   mit `sudo apt install ./target/debian/openpacketmon_0.5.6-1_amd64.deb`. Enthält 5.12, 5.13, die Korrektur aus 5.9 und serde_json 1.0.157.
-  **Windows-Test am 2026-12-16:** Ablauf und Prüfliste in `docs/windows.md` oben unter „0.5.6“ (Installer nur zum Testen, kein Release).
+  Unter Windows nicht als Test-Paket geprüft; die Prüfliste lief stattdessen mit dem Release-Bau (`docs/windows.md` „0.5.6“).
 - **Umgesetzt (2026-12-15, „go“ des Nutzers):** Export als CSV und Text mit Dialog und Fortschritt,
   Mehrfachauswahl in der Paketliste (5.12); mit einer Datei als Quelle „Datei öffnen“, „Datei schließen“, „Andere Datei öffnen …“
   und Strg+O (5.13). Tests 449 + Helfer/Parser/MCP grün, Clippy, fmt, Lizenzhinweise grün.
@@ -2270,8 +2271,8 @@ Fortschritt für PCAP mit.
 - Geprüft: Einheitentests (Bereiche, CSV-Injection, Trennzeichen und BOM, Text mit und ohne Schichten/Bytes, Steuerzeichen, PCAP gleich
   `to_pcap`, 2 500 Pakete in Blöcken, Abbruch, verdrängte Pakete, Auswahl je Wahl, Bereich mit Filter), GUI-Tests (Strg/Umschalt-Klick,
   Umschalt+Pfeil, Esc, Strg+A, Export als CSV und Text in eine Datei, Export auf der Seite Paket als PCAP), Bildtest `picked`, `export`,
-  `export-csv` hell und dunkel angesehen. Von Hand offen: der echte Dateidialog, ein großer Export (Fortschritt, Abbrechen), Öffnen der
-  CSV in LibreOffice/Excel.
+  `export-csv` hell und dunkel angesehen. Von Hand unter Linux vom Nutzer getestet (Test-Paket 0.5.6) und unter Windows mit der
+  Prüfliste in `docs/windows.md` „0.5.6“ (Dateidialoge, großer Export mit Abbrechen, CSV in Excel; Nutzer, 2026-12-15: alles in Ordnung).
 
 #### 5.13 Eine Datei öffnen statt „Aufzeichnung starten“ (Befund des Nutzers, 2026-12-15; „go“ am 2026-12-15, umgesetzt)
 
@@ -2306,7 +2307,8 @@ Datei „Datei öffnen“ (auf der Seite Aufzeichnung nach der Quelle im Formula
 (`capture::open_file`/`poll_open`): Dateidialog von jeder Seite, schließt eine offene Datei und liest die neue mit Filter und
 Paketspeicher der Einstellungen; während einer Aufzeichnung von Adapter oder Kollektor nur ein Hinweis. Der Text `no-capture-start`
 entfällt (beide Knöpfe nehmen `capture-start`). GUI-Tests: Beschriftung je Quelle, Schließen ohne Rückfrage; Bildtest `running`,
-`capture-file` angesehen. Von Hand offen: Strg+O mit echtem Dateidialog.
+`capture-file` angesehen. Strg+O mit echtem Dateidialog von Hand geprüft (Linux mit dem Test-Paket, Windows mit der Prüfliste
+in `docs/windows.md` „0.5.6“, 2026-12-15).
 
 ## 5. Offene Punkte (Stand 2026-12-15)
 
@@ -2326,9 +2328,10 @@ entfällt (beide Knöpfe nehmen `capture-start`). GUI-Tests: Beschriftung je Que
    (Schritt 2, Test-Paket 0.5.1); am TAP unter Linux bestätigt (2026-11-12); offen Windows (`docs/windows.md` oben unter „0.5.1 und 0.5.2“,
    0.5.2 dort installiert, TAP zurzeit nicht verfügbar), dann Schritte 3 und 4.
 8. Helfer unter Rust 1.100 auf Windows (5.9): im Code behoben (2026-11-26), unter Windows geprüft; Windows baut wieder mit dem
-   aktuellen stable. Test-Paket 0.5.5 unter Windows (2026-11-26, signiert), vom Nutzer geprüft (Aufzeichnung läuft); kein eigenes Release für 0.5.5 (Nutzer, 2026-11-26): für Nutzer ändert sich nichts, die Korrektur kommt mit der nächsten Version, die Neues bringt.
+   aktuellen stable. Test-Paket 0.5.5 unter Windows (2026-11-26, signiert), vom Nutzer geprüft (Aufzeichnung läuft); kein eigenes Release für 0.5.5. Die Korrektur ist in v0.5.6 released, der Windows-Installer dazu mit Rust 1.100.0 gebaut (2026-12-15).
    Offen nur Schritt 7 (nur auf Ansage).
 9. Export als CSV und Text mit Mehrfachauswahl (5.12) und „Datei öffnen/schließen“ statt Aufzeichnung (5.13): umgesetzt 2026-12-15,
-   alle Prüfungen grün, Test-Paket 0.5.6; offen die Prüfung von Hand (Dateidialoge, großer Export, CSV in einer Tabelle).
+   in v0.5.6 für Linux und Windows released (signierter Installer am selben Tag), von Hand unter Linux und Windows geprüft;
+   Test durch den Nutzer im Alltag.
 
 Die Namenssuche (früher Abschnitt 6, 2026-10-28) ist erledigt: **openpacketmon**, Marke vom Nutzer geprüft.

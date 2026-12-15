@@ -103,10 +103,9 @@ Fassung bis 2026-11-09 (mit dem Verlauf der Browser-Oberfläche) steht in der Gi
 
 Maßgeblich ist `PLAN.md` (oben „Stand“, Abschnitt 5). Kurz (2026-12-15):
 
-- **v0.5.6 released** (2026-12-15, Linux; Windows-Installer folgt vom Tag): Export als PCAP/CSV/Text mit Mehrfachauswahl (`PLAN.md` 5.12, `src/view/export.rs`,
+- **v0.5.6 released** (2026-12-15, Linux und signierter Windows-Installer, Rust 1.100.0, vom Nutzer geprüft): Export als PCAP/CSV/Text mit Mehrfachauswahl (`PLAN.md` 5.12, `src/view/export.rs`,
   `src/gui/pages/export.rs`); bei einer Datei „Datei öffnen/schließen“, Strg+O (5.13). README mit Bildern (`gui::tests::readme_shots`, Daten `src/gui/tests/demo.rs`); Windows: `docs/windows.md` „0.5.6“.
-- **v0.5.4** ist released (2026-11-25, Linux) mit Aufbau und Graphen (unten); der **signierte Windows-Installer** ist am 2026-11-26
-  hinzugefügt (Rust 1.99.1, Tests grün, Update über 0.5.2 beim Nutzer ohne Probleme; `docs/windows.md` oben unter „v0.5.4“).
+- **v0.5.4** ist released (2026-11-25, Linux) mit Aufbau und Graphen (unten); **signierter Windows-Installer** am 2026-11-26 (Rust 1.99.1).
 - **Aufbau (Paketdiagramm)** (`PLAN.md` 5.11, 2026-11-25): auf der Seite Paket rechts unter dem Hex-Dump die Kopfzeilen jeder
   Schicht in Zeilen zu 32 Bit wie in den RFCs, Felder bitgenau, Namen oder Werte, Markieren in drei Richtungen. Entwurf abgenommen,
   umgesetzt (`src/view/diagram.rs`, `src/gui/pages/packet/diagram.rs`), in v0.5.4, unter Windows geprüft.
@@ -117,8 +116,7 @@ Maßgeblich ist `PLAN.md` (oben „Stand“, Abschnitt 5). Kurz (2026-12-15):
   aufgeräumt (`PLAN.md` oben).
 - **Rust 1.100 unter Windows behoben** (`PLAN.md` 5.9, 2026-11-26): Der Helfer importierte `WaitOnAddress` aus `vertdll.dll` und stürzte
   ab (`windows-sys` 0.36.1 über `pcap` 2.5.0); `capture/src/link_order.rs` erzwingt den richtigen Import, `dev\build-installer.ps1`
-  prüft ihn mit `dumpbin`. Entfernen, wenn `pcap` ein neueres `windows-sys` bringt. **Test-Paket 0.5.5** unter Windows damit (mit
-  Rust 1.100, signiert, 2026-11-26), vom Nutzer geprüft; kein eigenes Release, kommt mit der nächsten Version (`docs/windows.md`, „0.5.5“).
+  prüft ihn mit `dumpbin`. Entfernen, wenn `pcap` ein neueres `windows-sys` bringt. Released mit v0.5.6.
 - **Befund am TAP** (`PLAN.md` 5.8, 2026-11-12): Am Monitoring-Port eines Netzwerk-TAPs fehlte unter Linux und Windows mehr als die
   Hälfte der Pakete gegenüber Wireshark, weil der Helfer fest ohne Promiscuous Mode öffnete. **Umgesetzt** (Schritt 2, Test-Paket 0.5.1):
   Einstellung `capture.promiscuous` (Standard an), Schalter auf der Seite Aufzeichnung, Helfer-Option `--promisc on|off` mit Rückfall

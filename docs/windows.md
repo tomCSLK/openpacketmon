@@ -1,15 +1,13 @@
 # Windows-Version von openpacketmon
 
-Angelegt 2026-10-30, ergänzt bis 2026-12-15 (Installer für v0.5.6). Diese Datei beschreibt, was nötig ist, um das Projekt auf einem Windows-Rechner fortzusetzen und dort eine
+Angelegt 2026-10-30, ergänzt bis 2026-12-15 (signierter Installer im Release v0.5.6). Diese Datei beschreibt, was nötig ist, um das Projekt auf einem Windows-Rechner fortzusetzen und dort eine
 Windows-Version zu bauen und zu testen.
 
-**Als Nächstes: signierter Windows-Installer für das Release v0.5.6** (Abschnitt direkt hierunter). **v0.5.6 ist am 2026-12-15
-unter Linux released** (Tag `v0.5.6` auf Commit `218ade0`, auf Ansage des Nutzers); das Release hat bisher nur `.deb`,
-`THIRD-PARTY-LICENSES.txt` und `SHA256SUMS`. **Eilig:** Die Update-Prüfung meldet v0.5.6 auch unter Windows, die Seite des Releases
-hat aber noch keinen Installer; der Release-Text sagt bis dahin „the signed installer follows in a few days; until then the installer
-of 0.5.4 keeps working“.
+**Stand (2026-12-15):** Der signierte Installer 0.5.6 ist im Release `v0.5.6` (direkt hierunter, Ergebnisse unter „Ergebnis unter
+Windows“). Offen sind die Punkte am Ende von Abschnitt 8.
 
-**0.5.6 (released 2026-12-15 unter Linux; Windows-Installer folgt).** Inhalt (`CHANGELOG.md` unter „[0.5.6]“):
+**0.5.6 (released 2026-12-15 unter Linux, Tag `v0.5.6` auf Commit `218ade0`; signierter Windows-Installer am selben Tag
+hinzugefügt).** Inhalt (`CHANGELOG.md` unter „[0.5.6]“):
 - **Export** (`PLAN.md` 5.12): „Exportieren …“ auf den Seiten Pakete und Paket; Dialog mit Format PCAP, CSV oder Text, den Paketen
   (alle, die des Filters, die ausgewählten, „Dieses Paket“), bei CSV dem Trennzeichen (Komma, oder Semikolon mit BOM für Excel), bei
   Text den Schichten und dem Hex-Dump. Geschrieben im Hintergrund in Blöcken, mit Fortschritt und „Abbrechen“ (löscht die halbe Datei).
@@ -24,10 +22,28 @@ of 0.5.4 keeps working“.
 
 Unter Linux geprüft (vor dem Release, `dev/release.sh` und CI): alle Tests grün (449 im Hauptprogramm, 4 ignoriert; MCP, Helfer,
 Live-Test und Parser wie bei 0.5.4), Clippy, fmt, `cargo deny`, Lizenzhinweise. Vom Nutzer unter Linux getestet („funktioniert“,
-2026-12-15). Ob der Windows-Test des Test-Pakets schon gelaufen ist, steht nicht im Repo; die Prüfliste unten gilt deshalb für den
-Release-Bau (mindestens die mit **(Pflicht)** markierten Punkte).
+2026-12-15). Ein Windows-Test des Test-Pakets lief nicht; die Prüfliste unten galt deshalb für den Release-Bau.
 
-Reihenfolge unter Windows (wie bei v0.5.4, Repo-Ordner, PowerShell; Schritt 6 in Git Bash):
+**Ergebnis unter Windows (2026-12-15, Schritte 1–7 unten, jeweils auf Ansage des Nutzers):**
+- Vom Tag `v0.5.6` gebaut mit **Rust 1.100.0** (stable; das angebotene 1.100.1 bewusst nicht installiert, weil Smart App Control neue
+  Werkzeuge erst wieder sperren könnte). Release-Bau ohne Warnung; Smart App Control sperrte nacheinander Build-Skripte und
+  Proc-Macro-DLLs (Release-Bau 13 Läufe, Tests 9 Läufe mit dem Skript aus „Proc-Macro-DLLs“ unten), nicht `rustc` oder `cargo`.
+- `cargo test --workspace -j 4` grün: 450 im Hauptprogramm (4 ignoriert), 6 MCP, 4 + 4 im Helfer, 2 im Live-Test (3 ignoriert),
+  2 im Parser; die 8 Export-Tests, `config::export::tests` und die drei neuen GUI-Tests liefen, in `%TEMP%` blieb keine
+  `openpacketmon-export-*` übrig.
+- `dumpbin`: beide Programme importieren `WaitOnAddress` und `WakeByAddress*` aus `api-ms-win-core-synch-l1-2-0.dll`, keines aus
+  `vertdll.dll`. `dumpbin` ist nicht im Pfad der normalen PowerShell; seit einem Update von Visual Studio liegt es unter MSVC
+  `14.52.37025` (`…\VC\Tools\MSVC\14.52.37025\bin\Hostx64\x64\dumpbin.exe`). `dev\build-installer.ps1` sucht es selbst.
+- Prüfliste von Hand (Schritt 4) mit `target\release\openpacketmon.exe`: vom Nutzer geprüft, alles in Ordnung.
+- Installer `openpacketmon-0.5.6-setup.exe`, **10 750 840 Bytes**, SHA-256
+  `da09aadcd4b16b95b8e7a200eeed73d9ca877ac81c3a98b39cc84e98f787e9b1`; Installer und beide Programme signiert (Certum, SHA-256,
+  RFC-3161-Zeitstempel), `signtool verify /pa /all` dreimal „Successfully verified“; die Prüfung mit `dumpbin` im Skript lief ohne
+  Abbruch. Vom Nutzer als Update über 0.5.5 installiert, ohne Probleme.
+- Mit `dev/release.sh --add-windows … --publish` zu `v0.5.6` hinzugefügt (Probelauf vorher), `SHA256SUMS` neu, alle drei Dateien
+  nach dem Hochladen „OK“. Release-Text: Zeile „the signed installer follows …“ durch den Absatz Windows unten ersetzt („added on
+  2026-12-15“). Das Release hat vier Dateien und ist „Latest“.
+
+Reihenfolge unter Windows (wie bei v0.5.4, Repo-Ordner, PowerShell; Schritt 6 in Git Bash; am 2026-12-15 so ausgeführt, Ergebnis oben):
 1. **Holen:** `git fetch --tags`, `git pull` auf `main`, dann `git checkout v0.5.6` (der Installer muss zum Tag passen;
    `dev/release.sh --add-windows` prüft, dass sich der Programmcode seit dem Tag nicht geändert hat). Prüfen: `Cargo.toml` sagt
    `0.5.6`, `git describe --tags` sagt `v0.5.6`. Am Ende `git checkout main`.
@@ -64,10 +80,10 @@ Reihenfolge unter Windows (wie bei v0.5.4, Repo-Ordner, PowerShell; Schritt 6 in
    Tag“ ersetzen) und in der Zeile von `~/Claude/Projekte/CLAUDE.md` (falls auf dem Windows-Rechner vorhanden; „offen der signierte
    Windows-Installer dazu“ streichen); committen und pushen auf Ansage.
 
-**Absatz Windows für den Release-Text** (ersetzt die Zeile `**Windows:** the signed installer follows …`; Datum anpassen):
+**Absatz Windows für den Release-Text** (ersetzt die Zeile `**Windows:** the signed installer follows …`; so eingetragen):
 
 ```
-**Windows** (added on 2026-12-XX): for Windows 10 and 11, 64-bit, run `openpacketmon-0.5.6-setup.exe`. The installer and the programs are signed (Certum, "Open Source Developer Thomas Waldemar Cieslik"), so Smart App Control lets them run; SmartScreen may still warn while the installer is new. By default it installs for the current user, without administrator rights. Capturing needs [Npcap](https://npcap.com/#download), which is not included and comes with its own license terms; install it with "WinPcap API-compatible Mode" ticked. The program code is the same as for Linux at this tag.
+**Windows** (added on 2026-12-15): for Windows 10 and 11, 64-bit, run `openpacketmon-0.5.6-setup.exe`. The installer and the programs are signed (Certum, "Open Source Developer Thomas Waldemar Cieslik"), so Smart App Control lets them run; SmartScreen may still warn while the installer is new. By default it installs for the current user, without administrator rights. Capturing needs [Npcap](https://npcap.com/#download), which is not included and comes with its own license terms; install it with "WinPcap API-compatible Mode" ticked. The program code is the same as for Linux at this tag.
 ```
 
 **Prüfliste 0.5.6** (eine `.pcap` oder `.pcapng` bereitlegen, gern eine große mit mehr als 100 000 Paketen, und einen Ordnernamen mit
@@ -682,6 +698,6 @@ Update über eine ältere Version, Start ohne Npcap (Abschnitt 5 Punkt 8).
 **Beginn (Nutzer, 2026-11-02):** Windows wird **vor** dem ersten Release gemacht, weil andere Tester eine Windows-Fassung
 brauchen; MCP ist fertig. Der Haltepunkt aus `PLAN.md` 4.10 ist seit 2026-11-02 aufgehoben.
 
-**Noch offen (Stand 2026-11-26):** 0.5.2 am TAP prüfen, sobald einer verfügbar ist (oben unter „0.5.1 und 0.5.2“), Test von 0.5.0 unter Windows zu Ende führen (oben unter „v0.5.0“, Schritt 2; das Update von 0.4.0
+**Noch offen (Stand 2026-12-15):** 0.5.2 am TAP prüfen, sobald einer verfügbar ist (oben unter „0.5.1 und 0.5.2“), Test von 0.5.0 unter Windows zu Ende führen (oben unter „v0.5.0“, Schritt 2; das Update von 0.4.0
 mit dem Installer lief beim Nutzer reibungslos), CI-Job für Windows (Abschnitt 7), Test auf einem sauberen System (Deinstallation, Update über eine
 ältere Version, Start ohne Npcap), MCP-Einrichtung in `docs/windows-tester.md`, MCP-Integrationstests von den echten Einstellungen trennen.

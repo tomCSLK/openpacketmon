@@ -1,7 +1,11 @@
 # PLAN.md – Fork von Sniffnet
 
-**Stand: 2026-11-26.**
+**Stand: 2026-12-15.**
 
+- **Abhängigkeiten (2026-12-15, „go“ des Nutzers):** Die wöchentliche CI war seit 2026-12-07 rot, nur `cargo deny` an drei neuen
+  Meldungen zu serde_json (RUSTSEC-2026-0649, -0650 Stack-Überlauf bei tief verschachteltem JSON, -0659). serde_json 1.0.157, dazu
+  serde/serde_core/serde_derive 1.0.230 und pin-project-lite 0.2.19 statt zurückgezogener Versionen; Mindest-Rust 1.71 bzw. 1.37, also
+  auch mit 1.99.1. Lizenzliste neu, CHANGELOG unter „Unreleased“; Tests, Clippy, fmt und `cargo deny` grün.
 - **Test-Paket 0.5.5 unter Windows (2026-11-26, auf Ansage des Nutzers):** 0.5.4 plus die Korrektur aus 5.9, mit Rust 1.100 gebaut,
   Installer signiert (`openpacketmon-0.5.5-setup.exe`, SHA-256 `558364f0…05035dc5`); die neue Prüfung mit `dumpbin` im
   Installer-Skript lief ohne Abbruch. Kein Release, kein Tag. **Vom Nutzer geprüft:** Update über 0.5.4, Aufzeichnung läuft ohne

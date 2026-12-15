@@ -17,6 +17,11 @@ The history of Sniffnet itself is in its own changelog: <https://github.com/Gyul
   and `dev/build-installer.ps1` refuses programs that import from `vertdll.dll`. The published Windows installers up to 0.5.4
   were built with Rust 1.99.1 and are not affected
 
+### Dependencies
+
+- serde_json 1.0.157 (RUSTSEC-2026-0649, RUSTSEC-2026-0650: stack overflow on deeply nested input, RUSTSEC-2026-0659);
+  serde 1.0.230 and pin-project-lite 0.2.19 replace yanked versions
+
 ## [0.5.4] - 2026-11-25
 
 ### Interface

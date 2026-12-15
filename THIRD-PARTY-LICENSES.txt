@@ -261,7 +261,7 @@ phf_generator 0.14.0: MIT  <https://github.com/rust-phf/rust-phf>
 phf_macros 0.14.0: MIT  <https://github.com/rust-phf/rust-phf>
 phf_shared 0.14.0: MIT  <https://github.com/rust-phf/rust-phf>
 pico-args 0.5.0: MIT  <https://github.com/RazrFalcon/pico-args>
-pin-project-lite 0.2.17: Apache-2.0 OR MIT  <https://github.com/taiki-e/pin-project-lite>
+pin-project-lite 0.2.19: Apache-2.0 OR MIT  <https://github.com/taiki-e/pin-project-lite>
 piper 0.2.5: MIT OR Apache-2.0  <https://github.com/smol-rs/piper>
 pnet_base 0.35.0: MIT OR Apache-2.0  <https://github.com/libpnet/libpnet>
 pnet_macros 0.35.0: MIT OR Apache-2.0  <https://github.com/libpnet/libpnet>
@@ -329,11 +329,11 @@ scoped-tls 1.0.1: MIT/Apache-2.0  <https://github.com/alexcrichton/scoped-tls>
 scopeguard 1.2.0: MIT OR Apache-2.0  <https://github.com/bluss/scopeguard>
 self_cell 1.3.0: Apache-2.0 OR GPL-2.0-only  <https://github.com/Voultapher/self_cell>
 semver 1.0.28: MIT OR Apache-2.0  <https://github.com/dtolnay/semver>
-serde 1.0.229: MIT OR Apache-2.0  <https://github.com/serde-rs/serde>
-serde_core 1.0.229: MIT OR Apache-2.0  <https://github.com/serde-rs/serde>
-serde_derive 1.0.229: MIT OR Apache-2.0  <https://github.com/serde-rs/serde>
+serde 1.0.230: MIT OR Apache-2.0  <https://github.com/serde-rs/serde>
+serde_core 1.0.230: MIT OR Apache-2.0  <https://github.com/serde-rs/serde>
+serde_derive 1.0.230: MIT OR Apache-2.0  <https://github.com/serde-rs/serde>
 serde_derive_internals 0.30.0: MIT OR Apache-2.0  <https://github.com/serde-rs/serde>
-serde_json 1.0.154: MIT OR Apache-2.0  <https://github.com/serde-rs/json>
+serde_json 1.0.157: MIT OR Apache-2.0  <https://github.com/serde-rs/json>
 serde_repr 0.1.21: MIT OR Apache-2.0  <https://github.com/dtolnay/serde-repr>
 serde_spanned 1.1.2: MIT OR Apache-2.0  <https://github.com/toml-rs/toml>
 sha2 0.11.1: MIT OR Apache-2.0  <https://github.com/RustCrypto/hashes>
@@ -812,7 +812,7 @@ Applies to:
   ordered-stream 0.2.0 (LICENSE-MIT)
   parking 2.2.1 (LICENSE-MIT)
   pastey 0.2.3 (LICENSE-MIT)
-  pin-project-lite 0.2.17 (LICENSE-MIT)
+  pin-project-lite 0.2.19 (LICENSE-MIT)
   piper 0.2.5 (LICENSE-MIT)
   polling 3.11.0 (LICENSE-MIT)
   proc-macro-crate 3.5.0 (LICENSE-MIT)
@@ -825,11 +825,11 @@ Applies to:
   rustix 0.38.44 (LICENSE-MIT)
   rustix 1.1.6 (LICENSE-MIT)
   semver 1.0.28 (LICENSE-MIT)
-  serde 1.0.229 (LICENSE-MIT)
-  serde_core 1.0.229 (LICENSE-MIT)
-  serde_derive 1.0.229 (LICENSE-MIT)
+  serde 1.0.230 (LICENSE-MIT)
+  serde_core 1.0.230 (LICENSE-MIT)
+  serde_derive 1.0.230 (LICENSE-MIT)
   serde_derive_internals 0.30.0 (LICENSE-MIT)
-  serde_json 1.0.154 (LICENSE-MIT)
+  serde_json 1.0.157 (LICENSE-MIT)
   serde_repr 0.1.21 (LICENSE-MIT)
   siphasher 1.0.4 (LICENSE-MIT)
   smol_str 0.2.2 (LICENSE-MIT)
@@ -1385,7 +1385,7 @@ Applies to:
   naga 30.0.1 (LICENSE.APACHE)
   naga-types 30.0.1 (LICENSE.APACHE)
   pastey 0.2.3 (LICENSE-APACHE)
-  pin-project-lite 0.2.17 (LICENSE-APACHE)
+  pin-project-lite 0.2.19 (LICENSE-APACHE)
   proc-macro2 1.0.107 (LICENSE-APACHE)
   quote 1.0.47 (LICENSE-APACHE)
   range-alloc 0.1.5 (LICENSE.APACHE)
@@ -1396,11 +1396,11 @@ Applies to:
   rodio 0.23.0 (LICENSE-APACHE)
   rustc-hash 2.1.3 (LICENSE-APACHE)
   semver 1.0.28 (LICENSE-APACHE)
-  serde 1.0.229 (LICENSE-APACHE)
-  serde_core 1.0.229 (LICENSE-APACHE)
-  serde_derive 1.0.229 (LICENSE-APACHE)
+  serde 1.0.230 (LICENSE-APACHE)
+  serde_core 1.0.230 (LICENSE-APACHE)
+  serde_derive 1.0.230 (LICENSE-APACHE)
   serde_derive_internals 0.30.0 (LICENSE-APACHE)
-  serde_json 1.0.154 (LICENSE-APACHE)
+  serde_json 1.0.157 (LICENSE-APACHE)
   serde_repr 0.1.21 (LICENSE-APACHE)
   simdutf8 0.1.5 (LICENSE-Apache)
   syn 2.0.119 (LICENSE-APACHE)

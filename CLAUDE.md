@@ -101,8 +101,9 @@ Fassung bis 2026-11-09 (mit dem Verlauf der Browser-Oberfläche) steht in der Gi
 
 ## Stand und offene Punkte
 
-Maßgeblich ist `PLAN.md` (oben „Stand“, Abschnitt 5). Kurz (2026-11-26):
+Maßgeblich ist `PLAN.md` (oben „Stand“, Abschnitt 5). Kurz (2026-12-15):
 
+- **serde_json 1.0.157** (2026-12-15) wegen neuer RustSec-Meldungen; CHANGELOG unter „Unreleased“.
 - **v0.5.4** ist released (2026-11-25, Linux) mit Aufbau und Graphen (unten); der **signierte Windows-Installer** ist am 2026-11-26
   hinzugefügt (Rust 1.99.1, Tests grün, Update über 0.5.2 beim Nutzer ohne Probleme; `docs/windows.md` oben unter „v0.5.4“).
 - **Aufbau (Paketdiagramm)** (`PLAN.md` 5.11, 2026-11-25): auf der Seite Paket rechts unter dem Hex-Dump die Kopfzeilen jeder
@@ -124,8 +125,7 @@ Maßgeblich ist `PLAN.md` (oben „Stand“, Abschnitt 5). Kurz (2026-11-26):
   (`docs/windows.md` oben unter „0.5.1 und 0.5.2“), Schritte 3 und 4.
 - **Startknopf oben** (`PLAN.md` 5.6, 2026-11-12, Test-Paket 0.5.2): startet auf der Seite Aufzeichnung jetzt wie der untere (vorher nur Seitenwechsel).
 - **v0.5.0** ist released (2026-11-10) mit neuer Oberfläche und VoIP, für Linux und mit **signiertem Windows-Installer** (am selben Tag
-  hinzugefügt); Test durch den Nutzer steht aus. Unter Windows alle Tests grün; Smart App Control sperrt dort Proc-Macro-DLLs, Abhilfe
-  in `docs/windows.md` oben. Update von 0.4.0 mit dem Installer beim Nutzer reibungslos; Test läuft.
+  hinzugefügt). Smart App Control sperrt unter Windows Proc-Macro-DLLs, Abhilfe in `docs/windows.md` oben.
 - **Neue Oberfläche im Stil von opensecmon** (`PLAN.md` 5.6, `docs/entwurf/`): am 2026-11-10 in egui umgesetzt (Stufen A–D: Farben und
   Schriften, Kopf- und Statusleiste mit Hinweis auf neue Versionen, alle Seiten samt Einstellungen mit Unternavigation und Release-Notes,
   Symbole, Logo C, Programmsymbole, README-Bild), gegen den Entwurf geprüft; Abweichungen in `PLAN.md` 5.6.

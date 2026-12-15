@@ -2,6 +2,14 @@
 
 **Stand: 2026-12-15.**
 
+- **Release v0.5.6** (2026-12-15, auf Ansage des Nutzers nach seinem Test des Pakets 0.5.6): Export als CSV/Text, Mehrfachauswahl,
+  „Datei öffnen/schließen“ (5.12, 5.13), die Korrektur für Rust 1.100 unter Windows (5.9), serde_json 1.0.157. Gegenüber dem
+  Test-Paket dazu: Plural „1 packet with a finding“ in der Übersicht und **Bilder im README** (`docs/assets/screenshots/`,
+  verkleinert auf 256 Farben). Die Bilder macht `gui::tests::readme_shots` (ignoriert, `GUI_SHOTS=<ordner>`) aus der erfundenen
+  Aufzeichnung `src/gui/tests/demo.rs`: eine Minute Heimnetz mit DNS, TLS mit SNI, HTTP-Download mit einem Segment außer der
+  Reihe, NTP, mDNS; Namen unter `example`, äußere Adressen von IANA/ICANN (die Dokumentationsbereiche aus RFC 5737 gelten beim
+  Lesen einer Datei als lokal, dann gäbe es keinen eingehenden Verkehr). Der Test wartet 5 s auf die Rückwärtsauflösung im Netz
+  (Namen wie `iana.org`). Windows-Installer: vom Tag bauen und mit `dev/release.sh --add-windows` hinzufügen (`docs/windows.md` „0.5.6“).
 - **Test-Paket 0.5.6** (2026-12-15, auf Ansage des Nutzers): Version in `Cargo.toml` und `capture/Cargo.toml` auf 0.5.6 (0.5.5 war
   das Windows-Test-Paket), `dev/build-deb.sh` → `target/debian/openpacketmon_0.5.6-1_amd64.deb` (SHA-256 `d09adf7c…0d28aced`), installieren
   mit `sudo apt install ./target/debian/openpacketmon_0.5.6-1_amd64.deb`. Enthält 5.12, 5.13, die Korrektur aus 5.9 und serde_json 1.0.157.

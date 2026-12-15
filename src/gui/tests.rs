@@ -13,6 +13,8 @@ use egui_kittest::kittest::Queryable;
 use serial_test::serial;
 
 use super::*;
+
+mod demo;
 use crate::config::conf::Conf;
 use crate::config::favorite::Favorite;
 use crate::engine::tests::{frame, remove_test_dir, write_pcap};
@@ -520,6 +522,74 @@ fn the_content_of_packets_is_allowed_until_the_access_closes() {
             .query_by_label(&label(&harness, "settings-mcp-content"))
             .is_none()
     );
+    remove_test_dir(&dir);
+}
+
+/// The pictures of the README and the release notes, from the made-up capture in `demo.rs`:
+/// `GUI_SHOTS=<folder> cargo test --bin openpacketmon gui::tests::readme_shots -- --ignored`
+#[test]
+#[serial]
+#[ignore = "writes pictures for a person to look at"]
+fn readme_shots() {
+    // without the pointer of the last click
+    let shot = |harness: &mut Harness<'static, App>, folder: &Path, name: &str| {
+        harness.event(egui::Event::PointerGone);
+        shot(harness, folder, name);
+    };
+    let folder = PathBuf::from(std::env::var("GUI_SHOTS").unwrap());
+    std::fs::create_dir_all(&folder).unwrap();
+    let dir = std::env::temp_dir().join(format!("openpacketmon-demo-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("home-network.pcap");
+    let hello = demo::write(&path);
+    let fixture = engine_reading(Some(path));
+    // the names of the hosts come from reverse lookups in the network, in the background
+    std::thread::sleep(Duration::from_secs(5));
+    let packets = |filter: &str| Page::Packets {
+        filter: filter.to_owned(),
+        connections: String::new(),
+        goto: None,
+    };
+    for (theme, suffix) in [(Theme::Light, "light"), (Theme::Dark, "dark")] {
+        let mut harness = window(&fixture, theme, Lang::En);
+        harness.state_mut().go(Page::Overview);
+        shot(&mut harness, &folder, &format!("readme-overview-{suffix}"));
+        harness.state_mut().go(Page::Connections {
+            filter: String::new(),
+        });
+        shot(
+            &mut harness,
+            &folder,
+            &format!("readme-connections-{suffix}"),
+        );
+        harness.state_mut().go(packets(""));
+        shot(&mut harness, &folder, &format!("readme-packets-{suffix}"));
+        harness.state_mut().go(Page::Statistics {
+            filter: String::new(),
+            connections: String::new(),
+        });
+        shot(
+            &mut harness,
+            &folder,
+            &format!("readme-statistics-{suffix}"),
+        );
+
+        // the packets of the name lookups chosen, and the dialog of the export
+        harness.state_mut().go(packets("dns"));
+        settle(&mut harness);
+        harness.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
+        settle(&mut harness);
+        harness.get_all_by_label("Export …").next().unwrap().click();
+        settle(&mut harness);
+        harness.get_by_label("CSV").click();
+        shot(&mut harness, &folder, &format!("readme-export-{suffix}"));
+        harness.get_by_label("Cancel").click();
+        settle(&mut harness);
+
+        harness.set_size(egui::vec2(1280.0, 1_240.0));
+        harness.state_mut().go(Page::Packet(hello));
+        shot(&mut harness, &folder, &format!("readme-packet-{suffix}"));
+    }
     remove_test_dir(&dir);
 }
 

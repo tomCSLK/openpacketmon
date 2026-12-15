@@ -13,6 +13,13 @@ charts, down to the single packet. It is a native program with its own window, i
 
 > **Status: early version.** Expect rough edges, and please report what you find.
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/overview-dark.png">
+    <img src="docs/assets/screenshots/overview-light.png" alt="The overview of a capture: data in and out, connections, hosts, findings of the TCP analysis and the traffic per second" width="900">
+  </picture>
+</p>
+
 Platforms: Linux and Windows on x86-64. The Linux package is made for Ubuntu 24.04 or newer, Debian 13 or newer and
 systems based on them; it needs glibc 2.39 or newer. The Windows installer is for Windows 10 and 11, 64-bit.
 
@@ -93,6 +100,15 @@ a traffic chart for any display filter. The capture page also chooses whether th
 when a limit is reached, the oldest ones are dropped. Adapters are opened in promiscuous mode, like Wireshark does, so a
 mirror port or a network TAP shows the traffic of all devices; a switch on the capture page turns it off. Wi-Fi adapters
 mostly ignore it: it is not monitor mode and does not show the radio traffic of other devices.
+
+| | |
+|---|---|
+| ![The packet list with a display filter and coloring rules](docs/assets/screenshots/packets-light.png) | ![A packet with its layers, bytes and the structure of its headers](docs/assets/screenshots/packet-light.png) |
+| *Packets:* every packet with its protocol and info, live or from a file | *Packet:* layers, bytes and the headers in rows of 32 bits |
+| ![The statistics with the traffic of a display filter and the protocol hierarchy](docs/assets/screenshots/statistics-light.png) | ![The export dialog for the packets selected, as CSV](docs/assets/screenshots/export-light.png) |
+| *Statistics:* traffic, protocol hierarchy and TCP findings for any filter | *Export:* all, filtered or selected packets as PCAP, CSV or text |
+
+The pictures show a made-up capture of one minute (names under `example`, no real traffic).
 
 ```sh
 openpacketmon                        # open the window

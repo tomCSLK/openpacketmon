@@ -198,7 +198,10 @@ attn-title = Auffällig
 attn-hint = Aus der TCP-Analyse, den Anrufen und den Favoriten, nur ein Hinweis
 attn-and = und
 attn-more = { $count } weitere
-attn-tcp-title = { $count } Pakete mit Befund der TCP-Analyse
+attn-tcp-title = { $n ->
+    [one] { $count } Paket mit Befund der TCP-Analyse
+   *[other] { $count } Pakete mit Befund der TCP-Analyse
+}
 attn-tcp-text = { $retransmissions } Wiederholungen, { $dupacks } doppelte ACKs, { $ooo } außer der Reihe, { $resets } Abbrüche
 attn-tcp-mostly = { " " }– meist zu { $hosts }
 attn-fav-title = Favoriten tauschen Daten aus

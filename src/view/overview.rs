@@ -350,10 +350,12 @@ fn tcp_row(t: Lang, state: &EngineState, f: &TcpFindings) -> Option<Attention> {
     }
     Some(Attention {
         kind: AttentionKind::Tcp,
-        title: t.get1(
+        title: t.get2(
             "attn-tcp-title",
             "count",
             format::count(t, u128::from(f.packets)),
+            "n",
+            f.packets,
         ),
         text,
         jump: Jump::Statistics {

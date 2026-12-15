@@ -6,7 +6,7 @@ openpacketmon starts from Sniffnet `main` at commit `ab4bf739d464` (2026-10-20, 
 the history of this repository starts with one initial commit of the cleaned-up fork.
 The history of Sniffnet itself is in its own changelog: <https://github.com/GyulyVGC/sniffnet/blob/main/CHANGELOG.md>.
 
-## [Unreleased]
+## [0.5.6] - 2026-12-15
 
 ### Interface
 
@@ -26,6 +26,11 @@ The history of Sniffnet itself is in its own changelog: <https://github.com/Gyul
   The card shows the time span of the file instead of a duration
 - The bar below the packet list says how many packets "match the filter" (it said "selection", which is now the packets
   selected)
+- The overview says "1 packet with a finding of the TCP analysis" instead of "1 packets"
+
+### Documentation
+
+- The README shows pictures of the program, made by the GUI tests from a made-up capture (`src/gui/tests/demo.rs`)
 
 ### Build
 

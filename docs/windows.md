@@ -3,8 +3,11 @@
 Angelegt 2026-10-30, ergänzt bis 2026-12-15. Diese Datei beschreibt, was nötig ist, um das Projekt auf einem Windows-Rechner fortzusetzen und dort eine
 Windows-Version zu bauen und zu testen.
 
-**Als Nächstes (2026-12-16): Windows-Test von 0.5.6** (Abschnitt direkt hierunter). Unter Linux ist das Test-Paket 0.5.6 seit
-2026-12-15 gebaut (Commit `92827a5` auf `main`); kein Release, kein Tag, der Windows-Installer ist nur zum Testen.
+**Als Nächstes: Windows-Installer für das Release v0.5.6** (Abschnitt direkt hierunter). **v0.5.6 ist am 2026-12-15 unter Linux
+released** (auf Ansage des Nutzers); der signierte Installer wird wie bei v0.5.4 vom Tag gebaut und zum Release hinzugefügt. Die
+Schritte unten gelten mit zwei Änderungen: in Schritt 1 `git checkout v0.5.6` (am Ende `git checkout main`), in Schritt 5 den
+Installer doch hochladen, wie bei v0.5.4 Schritt 6 (`dev/release.sh --add-windows target/installer/openpacketmon-0.5.6-setup.exe`,
+erst ohne, dann mit `--publish`; danach im Release-Text den Absatz **Windows** nach der Vorlage von v0.5.4 einsetzen).
 
 **0.5.6 (Test-Paket, 2026-12-15 unter Linux; Windows-Test am 2026-12-16).** Inhalt (`CHANGELOG.md` unter „Unreleased“):
 - **Export** (`PLAN.md` 5.12): „Exportieren …“ auf den Seiten Pakete und Paket; Dialog mit Format PCAP, CSV oder Text, den Paketen

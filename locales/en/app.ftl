@@ -198,7 +198,10 @@ attn-title = Stands out
 attn-hint = From the TCP analysis, the calls and the favorites, only a hint
 attn-and = and
 attn-more = { $count } more
-attn-tcp-title = { $count } packets with a finding of the TCP analysis
+attn-tcp-title = { $n ->
+    [one] { $count } packet with a finding of the TCP analysis
+   *[other] { $count } packets with a finding of the TCP analysis
+}
 attn-tcp-text = { $retransmissions } retransmissions, { $dupacks } duplicate ACKs, { $ooo } out of order, { $resets } resets
 attn-tcp-mostly = { " " }– mostly to { $hosts }
 attn-fav-title = Favorites exchange data

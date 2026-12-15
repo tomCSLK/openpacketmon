@@ -1,15 +1,15 @@
 # Windows-Version von openpacketmon
 
-Angelegt 2026-10-30, ergänzt bis 2026-12-15. Diese Datei beschreibt, was nötig ist, um das Projekt auf einem Windows-Rechner fortzusetzen und dort eine
+Angelegt 2026-10-30, ergänzt bis 2026-12-15 (Installer für v0.5.6). Diese Datei beschreibt, was nötig ist, um das Projekt auf einem Windows-Rechner fortzusetzen und dort eine
 Windows-Version zu bauen und zu testen.
 
-**Als Nächstes: Windows-Installer für das Release v0.5.6** (Abschnitt direkt hierunter). **v0.5.6 ist am 2026-12-15 unter Linux
-released** (auf Ansage des Nutzers); der signierte Installer wird wie bei v0.5.4 vom Tag gebaut und zum Release hinzugefügt. Die
-Schritte unten gelten mit zwei Änderungen: in Schritt 1 `git checkout v0.5.6` (am Ende `git checkout main`), in Schritt 5 den
-Installer doch hochladen, wie bei v0.5.4 Schritt 6 (`dev/release.sh --add-windows target/installer/openpacketmon-0.5.6-setup.exe`,
-erst ohne, dann mit `--publish`; danach im Release-Text den Absatz **Windows** nach der Vorlage von v0.5.4 einsetzen).
+**Als Nächstes: signierter Windows-Installer für das Release v0.5.6** (Abschnitt direkt hierunter). **v0.5.6 ist am 2026-12-15
+unter Linux released** (Tag `v0.5.6` auf Commit `218ade0`, auf Ansage des Nutzers); das Release hat bisher nur `.deb`,
+`THIRD-PARTY-LICENSES.txt` und `SHA256SUMS`. **Eilig:** Die Update-Prüfung meldet v0.5.6 auch unter Windows, die Seite des Releases
+hat aber noch keinen Installer; der Release-Text sagt bis dahin „the signed installer follows in a few days; until then the installer
+of 0.5.4 keeps working“.
 
-**0.5.6 (Test-Paket, 2026-12-15 unter Linux; Windows-Test am 2026-12-16).** Inhalt (`CHANGELOG.md` unter „Unreleased“):
+**0.5.6 (released 2026-12-15 unter Linux; Windows-Installer folgt).** Inhalt (`CHANGELOG.md` unter „[0.5.6]“):
 - **Export** (`PLAN.md` 5.12): „Exportieren …“ auf den Seiten Pakete und Paket; Dialog mit Format PCAP, CSV oder Text, den Paketen
   (alle, die des Filters, die ausgewählten, „Dieses Paket“), bei CSV dem Trennzeichen (Komma, oder Semikolon mit BOM für Excel), bei
   Text den Schichten und dem Hex-Dump. Geschrieben im Hintergrund in Blöcken, mit Fortschritt und „Abbrechen“ (löscht die halbe Datei).
@@ -18,55 +18,77 @@ erst ohne, dann mit `--publish`; danach im Release-Text den Absatz **Windows** n
   Kontextmenü einer Zeile.
 - **Datei öffnen statt Aufzeichnung** (`PLAN.md` 5.13): mit der Quelle Aufzeichnungsdatei „Datei öffnen“, beim Lesen „Datei wird
   gelesen“ ohne Pausieren, danach „Datei schließen“ ohne Rückfrage und „Andere Datei öffnen …“; **Strg+O** von jeder Seite.
-- Dazu die Korrektur für Rust 1.100 (`PLAN.md` 5.9, bisher nur im Windows-Test-Paket 0.5.5) und serde_json 1.0.157 (RustSec).
+- Die Korrektur für Rust 1.100 (`PLAN.md` 5.9, bisher nur im Windows-Test-Paket 0.5.5) und serde_json 1.0.157 (RustSec).
+- Gegenüber dem Linux-Test-Paket 0.5.6 dazu: Plural „1 packet with a finding“ in der Übersicht, Bilder im README (neuer
+  ignorierter Test `gui::tests::readme_shots` mit `src/gui/tests/demo.rs`; braucht `GUI_SHOTS` und Netz, unter Windows nicht nötig).
 
-Unter Linux geprüft: alle Tests grün (449 im Hauptprogramm, 3 ignoriert; MCP, Helfer, Live-Test und Parser wie bei 0.5.4),
-Clippy, fmt, Lizenzhinweise; Bildschirmfotos von Dialog und Auswahl hell und dunkel angesehen. Von Hand unter Linux noch offen wie hier:
-echte Dateidialoge, großer Export, CSV in einer Tabelle.
+Unter Linux geprüft (vor dem Release, `dev/release.sh` und CI): alle Tests grün (449 im Hauptprogramm, 4 ignoriert; MCP, Helfer,
+Live-Test und Parser wie bei 0.5.4), Clippy, fmt, `cargo deny`, Lizenzhinweise. Vom Nutzer unter Linux getestet („funktioniert“,
+2026-12-15). Ob der Windows-Test des Test-Pakets schon gelaufen ist, steht nicht im Repo; die Prüfliste unten gilt deshalb für den
+Release-Bau (mindestens die mit **(Pflicht)** markierten Punkte).
 
-Reihenfolge unter Windows:
-1. **Holen:** `git pull` auf `main` (kein Tag; Stand mindestens `92827a5` mit der Doku danach). Prüfen: `Cargo.toml` sagt `0.5.6`.
-2. **Rust:** jetzt mit dem aktuellen **stable** bauen, nicht mehr mit 1.99.1 (Korrektur aus 5.9 ist drin). In der PowerShell
+Reihenfolge unter Windows (wie bei v0.5.4, Repo-Ordner, PowerShell; Schritt 6 in Git Bash):
+1. **Holen:** `git fetch --tags`, `git pull` auf `main`, dann `git checkout v0.5.6` (der Installer muss zum Tag passen;
+   `dev/release.sh --add-windows` prüft, dass sich der Programmcode seit dem Tag nicht geändert hat). Prüfen: `Cargo.toml` sagt
+   `0.5.6`, `git describe --tags` sagt `v0.5.6`. Am Ende `git checkout main`.
+2. **Rust:** mit dem aktuellen **stable** bauen, nicht mehr mit 1.99.1 (die Korrektur aus 5.9 ist drin). In der PowerShell
    `$env:RUSTUP_TOOLCHAIN` nicht setzen (falls aus einer alten Sitzung gesetzt: `Remove-Item Env:RUSTUP_TOOLCHAIN`), `rustc --version`
    sollte 1.100.x zeigen. Bringt `rustup update` eine neuere Fassung (1.101 erscheint um den 2026-12-24), ist das in Ordnung: die
    Prüfung mit `dumpbin` in Schritt 3 und im Installer-Skript fängt den alten Fehler ab. Sperrt Smart App Control neue Werkzeuge oder
    Bau-Skripte: Abschnitte „Rust 1.100“ und „Proc-Macro-DLLs“ weiter unten (Datei löschen, neu bauen).
-3. **Bauen und testen:** `cargo build --release --workspace` (soll ohne Warnung bauen) und `cargo test --workspace -j 4`. Erwartet:
-   450 im Hauptprogramm (einer mehr als unter Linux, der Windows-Test in `src/gui/tests.rs`), 3 ignoriert; neu sind
-   `view::export::tests` (8), `config::export::tests` (1) und die GUI-Tests `packets_are_chosen_with_ctrl_and_shift_and_exported`,
-   `the_packet_page_exports_its_packet`, `a_file_read_is_closed_without_a_question`. Die Export-Tests schreiben in `%TEMP%`
-   (`openpacketmon-export-*`) und räumen auf. Danach `dumpbin /dependents target\release\openpacketmon-capture.exe` und
-   `…\openpacketmon.exe`: keins darf `vertdll.dll` nennen.
-4. **Von Hand prüfen** (Release-Fassung `target\release\openpacketmon.exe`, Npcap installiert), Prüfliste unten
-   („Prüfliste 0.5.6“). Befunde hier eintragen.
+3. **Bauen und testen:** `cargo build --release --workspace` (soll ohne Warnung bauen) und `cargo test --workspace -j 4` (mit vollem
+   `-j` ging einmal der Speicher aus). Erwartet: 450 im Hauptprogramm (einer mehr als unter Linux, der Windows-Test in
+   `src/gui/tests.rs`), 4 ignoriert; neu seit 0.5.4 sind `view::export::tests` (8), `config::export::tests` (1) und die GUI-Tests
+   `packets_are_chosen_with_ctrl_and_shift_and_exported`, `the_packet_page_exports_its_packet`,
+   `a_file_read_is_closed_without_a_question`. Die Export-Tests schreiben in `%TEMP%` (`openpacketmon-export-*`) und räumen auf.
+   Danach `dumpbin /dependents target\release\openpacketmon-capture.exe` und `…\openpacketmon.exe`: keins darf `vertdll.dll` nennen.
+4. **Von Hand prüfen** (Release-Fassung `target\release\openpacketmon.exe`, Npcap installiert): Prüfliste unten. Befunde hier
+   eintragen; bei einem Fehler **nicht** hochladen, sondern melden (dann braucht es eine 0.5.7, ein Release lässt sich nicht still
+   austauschen).
 5. **Installer bauen und signieren** (Abschnitt 6.1): SimplySign Desktop anmelden, dann
    `powershell -ExecutionPolicy Bypass -File dev\build-installer.ps1 -CertSha1 5A5AE6506A7649F1FFBD9856FB22E63E39D98C17`
-   → `target\installer\openpacketmon-0.5.6-setup.exe`; `signtool verify /pa /all` für Installer und beide Programme. Als Update über
-   0.5.5 installieren und die Prüfliste kurz mit der installierten Fassung wiederholen (mindestens Strg+O, ein CSV-Export, „Datei
-   schließen“). **Nicht** mit `dev/release.sh --add-windows` hochladen: 0.5.6 hat kein Release.
-6. **Doku:** Ergebnisse (Rust-Fassung, Tests, Prüfsumme und Größe des Installers, Signatur, Befunde der Prüfliste) hier unter 0.5.6
-   eintragen, in `PLAN.md` oben „Stand“, in 5.12 und 5.13 („Von Hand offen“ nachziehen) und in Punkt 9 der offenen Punkte, in
-   `CLAUDE.md` und in der Zeile von `~/Claude/Projekte/CLAUDE.md` (falls auf dem Windows-Rechner vorhanden); committen und pushen auf Ansage.
+   → `target\installer\openpacketmon-0.5.6-setup.exe` (das Skript prüft auch die Importe mit `dumpbin`); `signtool verify /pa /all`
+   für Installer und beide Programme (dreimal „Successfully verified“). Als **Update über die installierte Fassung** (0.5.4 oder
+   0.5.5) installieren, starten, rechts unten in der Statusleiste steht „openpacketmon 0.5.6“; die Pflicht-Punkte der Prüfliste mit der installierten
+   Fassung wiederholen. Größe und SHA-256 notieren (`Get-FileHash target\installer\openpacketmon-0.5.6-setup.exe`).
+6. **Zum Release hinzufügen** (Git Bash, Repo-Ordner, noch auf dem Tag, `gh` angemeldet):
+   - Probelauf ohne Hochladen: `dev/release.sh --add-windows target/installer/openpacketmon-0.5.6-setup.exe`. Das Skript prüft Version
+     im Dateinamen, Signatur und dass der Programmcode dem Tag entspricht.
+   - Dann mit `--publish`: lädt den Installer hoch, schreibt `SHA256SUMS` neu und prüft die drei Dateien nach dem Hochladen („OK“).
+   - **Release-Text:** `gh release view v0.5.6 --json body -q .body > notes.md`, in `notes.md` die Zeile, die mit `**Windows:**`
+     beginnt, ganz durch den Absatz unten ersetzen, dann `gh release edit v0.5.6 --notes-file notes.md`; `notes.md` danach löschen
+     (nicht committen). Auf der Release-Seite prüfen: vier Dateien, Absatz Windows, Bilder werden angezeigt.
+7. **Doku:** `git checkout main`, `git pull`. Ergebnisse (Rust-Fassung, Tests, Größe und SHA-256 des Installers, Signatur, Update,
+   Befunde der Prüfliste) hier unter 0.5.6 eintragen, den Absatz „Als Nächstes“ oben ersetzen; in `PLAN.md` oben „Stand“ (Release
+   v0.5.6) und 5.12/5.13 („Von Hand offen“ nachziehen) und Punkt 9 der offenen Punkte, in `CLAUDE.md` („Windows-Installer folgt vom
+   Tag“ ersetzen) und in der Zeile von `~/Claude/Projekte/CLAUDE.md` (falls auf dem Windows-Rechner vorhanden; „offen der signierte
+   Windows-Installer dazu“ streichen); committen und pushen auf Ansage.
+
+**Absatz Windows für den Release-Text** (ersetzt die Zeile `**Windows:** the signed installer follows …`; Datum anpassen):
+
+```
+**Windows** (added on 2026-12-XX): for Windows 10 and 11, 64-bit, run `openpacketmon-0.5.6-setup.exe`. The installer and the programs are signed (Certum, "Open Source Developer Thomas Waldemar Cieslik"), so Smart App Control lets them run; SmartScreen may still warn while the installer is new. By default it installs for the current user, without administrator rights. Capturing needs [Npcap](https://npcap.com/#download), which is not included and comes with its own license terms; install it with "WinPcap API-compatible Mode" ticked. The program code is the same as for Linux at this tag.
+```
 
 **Prüfliste 0.5.6** (eine `.pcap` oder `.pcapng` bereitlegen, gern eine große mit mehr als 100 000 Paketen, und einen Ordnernamen mit
 Umlaut, z. B. `%USERPROFILE%\Documents\Prüfung`):
-- **Knöpfe je Quelle:** Seite Aufzeichnung, Quelle „Aufzeichnungsdatei“: oben in der Kopfleiste und unten steht „Datei öffnen“ (Symbol
+- **(Pflicht) Knöpfe je Quelle:** Seite Aufzeichnung, Quelle „Aufzeichnungsdatei“: oben in der Kopfleiste und unten steht „Datei öffnen“ (Symbol
   Datei); Quelle „Netzwerkadapter“ und „IPFIX-Kollektor“: „Aufzeichnung starten“. Auf leeren Seiten (z. B. Pakete ohne Aufzeichnung)
   richtet sich der Knopf nach der gespeicherten Quelle.
 - **Datei lesen:** „Datei öffnen“ liest die Datei; bei einer großen Datei zeigt die Kopfleiste „Datei wird gelesen“ ohne Pausieren-Knopf,
   danach „Datei gelesen“ mit X. Karte: „Datei vollständig gelesen“, „Zeitspanne … min“, Knöpfe „Datei schließen“ und „Andere Datei
   öffnen …“, Hinweis „Die gelesenen Daten werden verworfen, die Datei bleibt unverändert.“
-- **Schließen:** „Datei schließen“ (Karte und X oben) schließt ohne Rückfrage; die Seite Aufzeichnung steht wieder mit der Quelle Datei
+- **(Pflicht) Schließen:** „Datei schließen“ (Karte und X oben) schließt ohne Rückfrage; die Seite Aufzeichnung steht wieder mit der Quelle Datei
   da. Die Datei lässt sich danach im Explorer umbenennen oder löschen (unter Windows hielt früher ein offener Griff Dateien fest).
-- **Strg+O:** von einer anderen Seite (z. B. Statistik) öffnet den Windows-Dateidialog mit Filter „PCAP“; die gewählte Datei wird sofort
+- **(Pflicht) Strg+O:** von einer anderen Seite (z. B. Statistik) öffnet den Windows-Dateidialog mit Filter „PCAP“; die gewählte Datei wird sofort
   gelesen (BPF-Filter und Paketspeicher aus den Einstellungen). Mit einer offenen Datei: schließt sie und liest die neue. Während einer
   Aufzeichnung am Adapter: nur der Hinweis „Erst die laufende Aufzeichnung beenden, dann eine Datei öffnen.“, kein Dialog.
 - **„Andere Datei öffnen …“** auf der Karte: wie Strg+O.
-- **Mehrfachauswahl** (Seite Pakete): Klick wählt eins; Strg+Klick nimmt weitere dazu bzw. heraus, oben erscheint „N Pakete
+- **(Pflicht) Mehrfachauswahl** (Seite Pakete): Klick wählt eins; Strg+Klick nimmt weitere dazu bzw. heraus, oben erscheint „N Pakete
   ausgewählt“ mit „Exportieren …“ und „Auswahl aufheben“; Umschalt+Klick wählt den Bereich vom letzten Klick; Umschalt+↓/↑ erweitert;
   Strg+A wählt alle angezeigten (mit Filter nur die passenden); Esc hebt auf. Rechtsklick auf eine Zeile: Kontextmenü „Exportieren …“,
   „Auswahl aufheben“. Die Tastenhilfe (?) nennt die Kürzel. Die Leiste unten sagt „passen zum Filter“.
-- **Export CSV:** Dialog über „Exportieren …“; Format CSV, „Ausgewählte (N)“ vorgewählt, wenn mehrere gewählt sind. „Speichern …“
+- **(Pflicht) Export CSV:** Dialog über „Exportieren …“; Format CSV, „Ausgewählte (N)“ vorgewählt, wenn mehrere gewählt sind. „Speichern …“
   öffnet den Windows-Speichern-Dialog mit `openpacketmon-JJJJMMTT-hhmmss.csv` und Filter „CSV“; in den Ordner mit Umlaut speichern.
   Meldung „Gespeichert: <Pfad>“. **In Excel öffnen** (Doppelklick): mit **Semikolon** müssen die Spalten getrennt und Umlaute richtig
   sein (BOM); mit **Komma** zeigt das deutsche Excel vermutlich alles in Spalte A, das ist so erwartet (Komma ist für LibreOffice,
@@ -74,7 +96,7 @@ Umlaut, z. B. `%USERPROFILE%\Documents\Prüfung`):
 - **Export Text:** mit „Schichten“ (Standard) und einmal mit „Bytes als Hex-Dump“; die `.txt` im Editor öffnen: je Paket Kopfzeile,
   Zeile, Schichten eingerückt, Hex-Dump; Zeilenenden nur LF (der Editor von Windows 10/11 zeigt das richtig).
 - **Export PCAP:** „Alle gespeicherten“ als `.pcap`, mit Wireshark öffnen (falls installiert): gleiche Paketzahl.
-- **Großer Export:** bei mehr als 100 000 Paketen Text mit Schichten: Warnung „… wird die Datei sehr groß“; nach „Speichern …“
+- **(Pflicht) Großer Export:** bei mehr als 100 000 Paketen Text mit Schichten: Warnung „… wird die Datei sehr groß“; nach „Speichern …“
   Fortschritt „Exportiere … N %“ mit Balken; „Abbrechen“ hält an, Meldung „Export abgebrochen.“, die halbe Datei ist gelöscht (unter
   Windows wichtig: die Datei muss vorher geschlossen sein, sonst schlägt das Löschen still fehl).
 - **Seite Paket:** „Exportieren …“ neben Vorheriges/Nächstes, „Dieses Paket (N)“ vorgewählt.

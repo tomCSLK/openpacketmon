@@ -1,7 +1,85 @@
 # Windows-Version von openpacketmon
 
-Angelegt 2026-10-30, ergänzt bis 2026-11-26. Diese Datei beschreibt, was nötig ist, um das Projekt auf einem Windows-Rechner fortzusetzen und dort eine
+Angelegt 2026-10-30, ergänzt bis 2026-12-15. Diese Datei beschreibt, was nötig ist, um das Projekt auf einem Windows-Rechner fortzusetzen und dort eine
 Windows-Version zu bauen und zu testen.
+
+**Als Nächstes (2026-12-16): Windows-Test von 0.5.6** (Abschnitt direkt hierunter). Unter Linux ist das Test-Paket 0.5.6 seit
+2026-12-15 gebaut (Commit `92827a5` auf `main`); kein Release, kein Tag, der Windows-Installer ist nur zum Testen.
+
+**0.5.6 (Test-Paket, 2026-12-15 unter Linux; Windows-Test am 2026-12-16).** Inhalt (`CHANGELOG.md` unter „Unreleased“):
+- **Export** (`PLAN.md` 5.12): „Exportieren …“ auf den Seiten Pakete und Paket; Dialog mit Format PCAP, CSV oder Text, den Paketen
+  (alle, die des Filters, die ausgewählten, „Dieses Paket“), bei CSV dem Trennzeichen (Komma, oder Semikolon mit BOM für Excel), bei
+  Text den Schichten und dem Hex-Dump. Geschrieben im Hintergrund in Blöcken, mit Fortschritt und „Abbrechen“ (löscht die halbe Datei).
+  Die Wahl steht danach in `conf.toml` unter `[export]`.
+- **Mehrfachauswahl** in der Paketliste: Strg+Klick, Umschalt+Klick, Umschalt+Pfeil, Strg+A, Esc; Leiste „N Pakete ausgewählt“,
+  Kontextmenü einer Zeile.
+- **Datei öffnen statt Aufzeichnung** (`PLAN.md` 5.13): mit der Quelle Aufzeichnungsdatei „Datei öffnen“, beim Lesen „Datei wird
+  gelesen“ ohne Pausieren, danach „Datei schließen“ ohne Rückfrage und „Andere Datei öffnen …“; **Strg+O** von jeder Seite.
+- Dazu die Korrektur für Rust 1.100 (`PLAN.md` 5.9, bisher nur im Windows-Test-Paket 0.5.5) und serde_json 1.0.157 (RustSec).
+
+Unter Linux geprüft: alle Tests grün (449 im Hauptprogramm, 3 ignoriert; MCP, Helfer, Live-Test und Parser wie bei 0.5.4),
+Clippy, fmt, Lizenzhinweise; Bildschirmfotos von Dialog und Auswahl hell und dunkel angesehen. Von Hand unter Linux noch offen wie hier:
+echte Dateidialoge, großer Export, CSV in einer Tabelle.
+
+Reihenfolge unter Windows:
+1. **Holen:** `git pull` auf `main` (kein Tag; Stand mindestens `92827a5` mit der Doku danach). Prüfen: `Cargo.toml` sagt `0.5.6`.
+2. **Rust:** jetzt mit dem aktuellen **stable** bauen, nicht mehr mit 1.99.1 (Korrektur aus 5.9 ist drin). In der PowerShell
+   `$env:RUSTUP_TOOLCHAIN` nicht setzen (falls aus einer alten Sitzung gesetzt: `Remove-Item Env:RUSTUP_TOOLCHAIN`), `rustc --version`
+   sollte 1.100.x zeigen. Bringt `rustup update` eine neuere Fassung (1.101 erscheint um den 2026-12-24), ist das in Ordnung: die
+   Prüfung mit `dumpbin` in Schritt 3 und im Installer-Skript fängt den alten Fehler ab. Sperrt Smart App Control neue Werkzeuge oder
+   Bau-Skripte: Abschnitte „Rust 1.100“ und „Proc-Macro-DLLs“ weiter unten (Datei löschen, neu bauen).
+3. **Bauen und testen:** `cargo build --release --workspace` (soll ohne Warnung bauen) und `cargo test --workspace -j 4`. Erwartet:
+   450 im Hauptprogramm (einer mehr als unter Linux, der Windows-Test in `src/gui/tests.rs`), 3 ignoriert; neu sind
+   `view::export::tests` (8), `config::export::tests` (1) und die GUI-Tests `packets_are_chosen_with_ctrl_and_shift_and_exported`,
+   `the_packet_page_exports_its_packet`, `a_file_read_is_closed_without_a_question`. Die Export-Tests schreiben in `%TEMP%`
+   (`openpacketmon-export-*`) und räumen auf. Danach `dumpbin /dependents target\release\openpacketmon-capture.exe` und
+   `…\openpacketmon.exe`: keins darf `vertdll.dll` nennen.
+4. **Von Hand prüfen** (Release-Fassung `target\release\openpacketmon.exe`, Npcap installiert), Prüfliste unten
+   („Prüfliste 0.5.6“). Befunde hier eintragen.
+5. **Installer bauen und signieren** (Abschnitt 6.1): SimplySign Desktop anmelden, dann
+   `powershell -ExecutionPolicy Bypass -File dev\build-installer.ps1 -CertSha1 5A5AE6506A7649F1FFBD9856FB22E63E39D98C17`
+   → `target\installer\openpacketmon-0.5.6-setup.exe`; `signtool verify /pa /all` für Installer und beide Programme. Als Update über
+   0.5.5 installieren und die Prüfliste kurz mit der installierten Fassung wiederholen (mindestens Strg+O, ein CSV-Export, „Datei
+   schließen“). **Nicht** mit `dev/release.sh --add-windows` hochladen: 0.5.6 hat kein Release.
+6. **Doku:** Ergebnisse (Rust-Fassung, Tests, Prüfsumme und Größe des Installers, Signatur, Befunde der Prüfliste) hier unter 0.5.6
+   eintragen, in `PLAN.md` oben „Stand“, in 5.12 und 5.13 („Von Hand offen“ nachziehen) und in Punkt 9 der offenen Punkte, in
+   `CLAUDE.md` und in der Zeile von `~/Claude/Projekte/CLAUDE.md` (falls auf dem Windows-Rechner vorhanden); committen und pushen auf Ansage.
+
+**Prüfliste 0.5.6** (eine `.pcap` oder `.pcapng` bereitlegen, gern eine große mit mehr als 100 000 Paketen, und einen Ordnernamen mit
+Umlaut, z. B. `%USERPROFILE%\Documents\Prüfung`):
+- **Knöpfe je Quelle:** Seite Aufzeichnung, Quelle „Aufzeichnungsdatei“: oben in der Kopfleiste und unten steht „Datei öffnen“ (Symbol
+  Datei); Quelle „Netzwerkadapter“ und „IPFIX-Kollektor“: „Aufzeichnung starten“. Auf leeren Seiten (z. B. Pakete ohne Aufzeichnung)
+  richtet sich der Knopf nach der gespeicherten Quelle.
+- **Datei lesen:** „Datei öffnen“ liest die Datei; bei einer großen Datei zeigt die Kopfleiste „Datei wird gelesen“ ohne Pausieren-Knopf,
+  danach „Datei gelesen“ mit X. Karte: „Datei vollständig gelesen“, „Zeitspanne … min“, Knöpfe „Datei schließen“ und „Andere Datei
+  öffnen …“, Hinweis „Die gelesenen Daten werden verworfen, die Datei bleibt unverändert.“
+- **Schließen:** „Datei schließen“ (Karte und X oben) schließt ohne Rückfrage; die Seite Aufzeichnung steht wieder mit der Quelle Datei
+  da. Die Datei lässt sich danach im Explorer umbenennen oder löschen (unter Windows hielt früher ein offener Griff Dateien fest).
+- **Strg+O:** von einer anderen Seite (z. B. Statistik) öffnet den Windows-Dateidialog mit Filter „PCAP“; die gewählte Datei wird sofort
+  gelesen (BPF-Filter und Paketspeicher aus den Einstellungen). Mit einer offenen Datei: schließt sie und liest die neue. Während einer
+  Aufzeichnung am Adapter: nur der Hinweis „Erst die laufende Aufzeichnung beenden, dann eine Datei öffnen.“, kein Dialog.
+- **„Andere Datei öffnen …“** auf der Karte: wie Strg+O.
+- **Mehrfachauswahl** (Seite Pakete): Klick wählt eins; Strg+Klick nimmt weitere dazu bzw. heraus, oben erscheint „N Pakete
+  ausgewählt“ mit „Exportieren …“ und „Auswahl aufheben“; Umschalt+Klick wählt den Bereich vom letzten Klick; Umschalt+↓/↑ erweitert;
+  Strg+A wählt alle angezeigten (mit Filter nur die passenden); Esc hebt auf. Rechtsklick auf eine Zeile: Kontextmenü „Exportieren …“,
+  „Auswahl aufheben“. Die Tastenhilfe (?) nennt die Kürzel. Die Leiste unten sagt „passen zum Filter“.
+- **Export CSV:** Dialog über „Exportieren …“; Format CSV, „Ausgewählte (N)“ vorgewählt, wenn mehrere gewählt sind. „Speichern …“
+  öffnet den Windows-Speichern-Dialog mit `openpacketmon-JJJJMMTT-hhmmss.csv` und Filter „CSV“; in den Ordner mit Umlaut speichern.
+  Meldung „Gespeichert: <Pfad>“. **In Excel öffnen** (Doppelklick): mit **Semikolon** müssen die Spalten getrennt und Umlaute richtig
+  sein (BOM); mit **Komma** zeigt das deutsche Excel vermutlich alles in Spalte A, das ist so erwartet (Komma ist für LibreOffice,
+  Import-Assistent oder englische Einstellungen). Eine Info, die mit `-` oder `=` beginnt, steht mit `'` davor und wird nicht gerechnet.
+- **Export Text:** mit „Schichten“ (Standard) und einmal mit „Bytes als Hex-Dump“; die `.txt` im Editor öffnen: je Paket Kopfzeile,
+  Zeile, Schichten eingerückt, Hex-Dump; Zeilenenden nur LF (der Editor von Windows 10/11 zeigt das richtig).
+- **Export PCAP:** „Alle gespeicherten“ als `.pcap`, mit Wireshark öffnen (falls installiert): gleiche Paketzahl.
+- **Großer Export:** bei mehr als 100 000 Paketen Text mit Schichten: Warnung „… wird die Datei sehr groß“; nach „Speichern …“
+  Fortschritt „Exportiere … N %“ mit Balken; „Abbrechen“ hält an, Meldung „Export abgebrochen.“, die halbe Datei ist gelöscht (unter
+  Windows wichtig: die Datei muss vorher geschlossen sein, sonst schlägt das Löschen still fehl).
+- **Seite Paket:** „Exportieren …“ neben Vorheriges/Nächstes, „Dieses Paket (N)“ vorgewählt.
+- **Einstellungen:** nach einem Export steht in `conf.toml` (bei `confy` unter Windows im Ordner `%APPDATA%\openpacketmon\config`;
+  sonst in `%APPDATA%` nach `conf.toml` suchen) ein Abschnitt `[export]` mit der letzten Wahl; der nächste Dialog startet damit.
+- **Dunkel:** Dialog und Auswahl einmal im dunklen Design (Taste `t`) ansehen.
+- Falls der Netzwerk-TAP verfügbar ist: der offene Test aus `PLAN.md` 5.8 (Promiscuous Mode unter Windows), Abschnitt „0.5.1 und
+  0.5.2“ unten.
 
 **Stand (2026-11-26):** Der signierte Installer 0.5.4 ist im Release `v0.5.4` (unten unter „v0.5.4“). Der Fehler mit Rust 1.100
 und `vertdll.dll` ist im Code behoben (unten, `PLAN.md` 5.9); Windows baut wieder mit dem aktuellen stable. Offen sind die Punkte am

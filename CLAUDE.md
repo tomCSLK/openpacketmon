@@ -104,7 +104,7 @@ Fassung bis 2026-11-09 (mit dem Verlauf der Browser-Oberfläche) steht in der Gi
 Maßgeblich ist `PLAN.md` (oben „Stand“, Abschnitt 5). Kurz (2026-12-15):
 
 - **Test-Paket 0.5.6** (2026-12-15): Export als PCAP/CSV/Text mit Mehrfachauswahl (`PLAN.md` 5.12, `src/view/export.rs`,
-  `src/gui/pages/export.rs`); bei einer Datei „Datei öffnen/schließen“, Strg+O (5.13). serde_json 1.0.157 (CHANGELOG „Unreleased“).
+  `src/gui/pages/export.rs`); bei einer Datei „Datei öffnen/schließen“, Strg+O (5.13). Windows-Test 2026-12-16: `docs/windows.md` „0.5.6“.
 - **v0.5.4** ist released (2026-11-25, Linux) mit Aufbau und Graphen (unten); der **signierte Windows-Installer** ist am 2026-11-26
   hinzugefügt (Rust 1.99.1, Tests grün, Update über 0.5.2 beim Nutzer ohne Probleme; `docs/windows.md` oben unter „v0.5.4“).
 - **Aufbau (Paketdiagramm)** (`PLAN.md` 5.11, 2026-11-25): auf der Seite Paket rechts unter dem Hex-Dump die Kopfzeilen jeder

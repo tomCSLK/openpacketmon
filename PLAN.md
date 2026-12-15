@@ -5,6 +5,7 @@
 - **Test-Paket 0.5.6** (2026-12-15, auf Ansage des Nutzers): Version in `Cargo.toml` und `capture/Cargo.toml` auf 0.5.6 (0.5.5 war
   das Windows-Test-Paket), `dev/build-deb.sh` → `target/debian/openpacketmon_0.5.6-1_amd64.deb` (SHA-256 `d09adf7c…0d28aced`), installieren
   mit `sudo apt install ./target/debian/openpacketmon_0.5.6-1_amd64.deb`. Enthält 5.12, 5.13, die Korrektur aus 5.9 und serde_json 1.0.157.
+  **Windows-Test am 2026-12-16:** Ablauf und Prüfliste in `docs/windows.md` oben unter „0.5.6“ (Installer nur zum Testen, kein Release).
 - **Umgesetzt (2026-12-15, „go“ des Nutzers):** Export als CSV und Text mit Dialog und Fortschritt,
   Mehrfachauswahl in der Paketliste (5.12); mit einer Datei als Quelle „Datei öffnen“, „Datei schließen“, „Andere Datei öffnen …“
   und Strg+O (5.13). Tests 449 + Helfer/Parser/MCP grün, Clippy, fmt, Lizenzhinweise grün.

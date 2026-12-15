@@ -40,6 +40,8 @@ pub enum RunState {
 /// The running capture, shown instead of the selection (`pageCapture` of the draft)
 pub struct RunningCapture {
     pub state: RunState,
+    /// A capture file is read: it is closed, not stopped, and not paused
+    pub file: bool,
     /// The text below the title: where and since when
     pub subtitle: String,
     /// "Dauer 12:08 min"
@@ -180,7 +182,13 @@ fn running_capture(t: Lang, state: &EngineState) -> RunningCapture {
                 ("time", h.since.clone().into()),
             ],
         );
-        let duration = t.get1("capture-duration", "duration", h.duration.as_str());
+        // a file covers a span of time; it is not how long it was read
+        let id = if matches!(source, CaptureSource::File(_)) {
+            "capture-span"
+        } else {
+            "capture-duration"
+        };
+        let duration = t.get1(id, "duration", h.duration.as_str());
         (subtitle, duration)
     });
     let (source_name, source_desc) = match source {
@@ -189,6 +197,7 @@ fn running_capture(t: Lang, state: &EngineState) -> RunningCapture {
     };
     RunningCapture {
         state: run_state(state),
+        file: matches!(source, CaptureSource::File(_)),
         subtitle,
         duration,
         source: source_name,

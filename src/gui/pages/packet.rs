@@ -103,6 +103,8 @@ struct Asked {
     pick: Option<(usize, usize)>,
     /// Names or values in the structure
     values: Option<bool>,
+    /// The dialog of the export, for this packet
+    export: bool,
 }
 
 impl Asked {
@@ -202,6 +204,14 @@ pub fn show(app: &mut App, ui: &mut Ui, number: u64) {
             let Some(Some((_, _, prev, next))) = head else {
                 return;
             };
+            asked.export = widgets::icon_text_button(
+                ui,
+                Some(icons::DOWNLOAD),
+                &t.get("export-button"),
+                widgets::Kind::Secondary,
+                false,
+            )
+            .clicked();
             let items = [
                 SegItem {
                     before: Some(icons::CHEV_LEFT),
@@ -304,6 +314,16 @@ pub fn show(app: &mut App, ui: &mut Ui, number: u64) {
     }
     if let Some(text) = asked.copy {
         ctx.copy_text(text);
+    }
+    if asked.export {
+        let request = super::export::Request {
+            display: String::new(),
+            connections: String::new(),
+            picked: crate::view::export::Picked::of([number]),
+            shown: None,
+            single: true,
+        };
+        super::export::open(app, request);
     }
     if let Some(n) = asked.step {
         app.replace(Page::Packet(n));

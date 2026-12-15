@@ -86,7 +86,7 @@ pub fn show_list(app: &mut App, ui: &mut Ui) {
     let t = app.t;
     if !app.live.running {
         head(ui, &t.get("nav-statistics"), None, |_| {});
-        if widgets::no_capture(ui, t) {
+        if widgets::no_capture(ui, t, app.live.status.file_source) {
             app.go(Page::Capture);
         }
         return;
@@ -613,7 +613,7 @@ pub fn show_call(app: &mut App, ui: &mut Ui, key: CallKey) {
             |_| {},
         );
         app.pages.calls.player.stop();
-        if widgets::no_capture(ui, t) {
+        if widgets::no_capture(ui, t, app.live.status.file_source) {
             app.go(Page::Capture);
         }
         return;

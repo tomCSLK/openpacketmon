@@ -596,7 +596,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
         });
     }
     if !running {
-        if widgets::no_capture(ui, t) {
+        if widgets::no_capture(ui, t, app.live.status.file_source) {
             go = Some(Page::Capture);
         }
     } else if let Some(d) = app.pages.overview.data.value() {

@@ -1340,15 +1340,17 @@ pub fn empty(ui: &mut Ui, text: &str) {
     empty_state(ui, None, text, "", None);
 }
 
-/// The card of a page while no capture runs; returns whether "Start capture" was clicked
-pub fn no_capture(ui: &mut Ui, t: Lang) -> bool {
+/// The card of a page while no capture runs; returns whether "Start capture" was clicked, or
+/// "Open file" when the source of the settings is a capture file (`file`)
+pub fn no_capture(ui: &mut Ui, t: Lang, file: bool) -> bool {
+    let (icon, text) = crate::gui::pages::capture::start_button(t, file);
     bare_card(ui, |ui| {
         empty_state(
             ui,
             Some(icons::CAPTURE_XL),
             &t.get("no-capture"),
             &t.get("no-capture-text"),
-            Some((icons::PLAY, &t.get("no-capture-start"))),
+            Some((icon, &text)),
         )
     })
 }

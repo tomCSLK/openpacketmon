@@ -61,7 +61,7 @@ pub fn show(app: &mut App, ui: &mut Ui, display: &str, connections: &str) {
     let t = app.t;
     if !app.live.running {
         head(ui, &t.get("nav-statistics"), None, |_| {});
-        if widgets::no_capture(ui, t) {
+        if widgets::no_capture(ui, t, app.live.status.file_source) {
             app.go(Page::Capture);
         }
         return;

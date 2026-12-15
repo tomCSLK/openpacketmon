@@ -201,9 +201,20 @@ impl PacketStore {
         self.packets.iter()
     }
 
-    /// The packets as a PCAP file (the classic format every tool reads, microsecond timestamps)
+    /// The packets as a PCAP file (the classic format every tool reads, microsecond timestamps);
+    /// the export writes the same in blocks (`view::export`)
+    #[cfg(test)]
     pub fn to_pcap<'a>(&self, packets: impl Iterator<Item = &'a StoredPacket>) -> Vec<u8> {
-        let mut out = Vec::new();
+        let mut out = self.pcap_header();
+        for p in packets {
+            pcap_record(p, &mut out);
+        }
+        out
+    }
+
+    /// The header of a PCAP file with the link type of these packets
+    pub fn pcap_header(&self) -> Vec<u8> {
+        let mut out = Vec::with_capacity(24);
         out.extend_from_slice(&0xa1b2_c3d4_u32.to_le_bytes());
         out.extend_from_slice(&2_u16.to_le_bytes());
         out.extend_from_slice(&4_u16.to_le_bytes());
@@ -211,19 +222,21 @@ impl PacketStore {
         out.extend_from_slice(&0_u32.to_le_bytes()); // accuracy
         out.extend_from_slice(&262_144_u32.to_le_bytes()); // snap length
         out.extend_from_slice(&link_type_number(self.link_type).to_le_bytes());
-        for p in packets {
-            #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-            let (secs, usecs) = (p.timestamp.secs() as u32, p.timestamp.usecs() as u32);
-            #[allow(clippy::cast_possible_truncation)]
-            let incl_len = p.data.len() as u32;
-            out.extend_from_slice(&secs.to_le_bytes());
-            out.extend_from_slice(&usecs.to_le_bytes());
-            out.extend_from_slice(&incl_len.to_le_bytes());
-            out.extend_from_slice(&p.orig_len.to_le_bytes());
-            out.extend_from_slice(&p.data);
-        }
         out
     }
+}
+
+/// A packet as a record of a PCAP file
+pub fn pcap_record(p: &StoredPacket, out: &mut Vec<u8>) {
+    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+    let (secs, usecs) = (p.timestamp.secs() as u32, p.timestamp.usecs() as u32);
+    #[allow(clippy::cast_possible_truncation)]
+    let incl_len = p.data.len() as u32;
+    out.extend_from_slice(&secs.to_le_bytes());
+    out.extend_from_slice(&usecs.to_le_bytes());
+    out.extend_from_slice(&incl_len.to_le_bytes());
+    out.extend_from_slice(&p.orig_len.to_le_bytes());
+    out.extend_from_slice(&p.data);
 }
 
 /// The `LINKTYPE_` number of the PCAP file header

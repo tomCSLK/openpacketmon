@@ -6,7 +6,7 @@
 use crate::engine::state::EngineState;
 use crate::mmdb::geo;
 use crate::networking::types::address_port_pair::AddressPortPair;
-use crate::networking::types::capture_context::CaptureSource;
+use crate::networking::types::capture_context::{CaptureSource, CaptureSourcePicklist};
 use crate::networking::types::data_representation::DataRepr;
 use crate::utils::check_updates::UpdateStatus;
 use crate::view::i18n::Lang;
@@ -16,6 +16,7 @@ pub mod capture;
 pub mod connections;
 pub mod diagram;
 pub mod entries;
+pub mod export;
 pub mod filter_index;
 pub mod format;
 pub mod i18n;
@@ -64,6 +65,8 @@ pub struct Status {
     pub geo_dbip: bool,
     /// The capture at the top right; `None` without a capture
     pub capture: Option<CaptureChip>,
+    /// The source chosen in the settings is a capture file: the start buttons open it
+    pub file_source: bool,
     /// The counts of the status bar, while a capture runs
     pub counts: Option<Counts>,
 }
@@ -82,6 +85,8 @@ pub struct CaptureChip {
     pub mode: CaptureMode,
     /// The adapter, the file or the collector
     pub source: String,
+    /// A capture file is read: it is closed, not stopped, and not paused
+    pub file: bool,
     /// Time of the capture, like `4:05`
     pub time: String,
 }
@@ -134,8 +139,10 @@ impl Status {
                     CaptureMode::Running
                 },
                 source: chip_source(&state.capture_source),
+                file: matches!(state.capture_source, CaptureSource::File(_)),
                 time: format::clock(u64::from(state.traffic_history.ticks())),
             }),
+            file_source: state.conf.capture_source_picklist == CaptureSourcePicklist::File,
             counts: running.then(|| counts(t, state)),
         }
     }

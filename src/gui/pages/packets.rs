@@ -1,7 +1,8 @@
 //! The packet list, as in the draft (`docs/entwurf/assets/pages.js`, `pagePackets`): one long
 //! list like a packet analyzer, its newest packets at the bottom. Only the rows in view are read,
 //! in blocks in the background; at the end it follows the new packets of a running capture.
-//! A click selects a packet, a double click or Enter opens it.
+//! A click selects a packet, a double click or Enter opens it; Ctrl+click and Shift+click choose
+//! several, for the export.
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -17,17 +18,18 @@ use egui::emath::GuiRounding as _;
 use crate::engine::Engine;
 use crate::gui::filter_field::FilterField;
 use crate::gui::frame::W_MD;
-use crate::gui::load::{Loader, Task};
+use crate::gui::load::Loader;
 use crate::gui::pages::head;
 use crate::gui::theme::{self, Palette, medium_font, palette, semibold_font};
 use crate::gui::widgets::{self, Kind, Tone};
 use crate::gui::{App, Page, icons};
 use crate::networking::types::address_port_pair::AddressPortPair;
+use crate::view::export::{Picked, Which};
 use crate::view::format;
 use crate::view::i18n::Lang;
 use crate::view::packets::{
     ConnectionNote, FILTER_EXAMPLES, PacketList, PacketRow, RowBlock, Window, packet_list,
-    pcap_file, row_block,
+    row_block,
 };
 use sniffnet_packet_parser::Protocol;
 
@@ -107,6 +109,14 @@ pub struct State {
     was_at_end: bool,
     /// The selected packet (`selN`) and its row
     selected: Option<PacketRow>,
+    /// The packets chosen with Ctrl and Shift; they stay when the filters change
+    picked: Picked,
+    /// Where a range chosen with Shift starts
+    anchor: Option<u64>,
+    /// A range to choose once the numbers between its ends are known: Shift with a click or a key
+    range: Option<(u64, u64)>,
+    /// Shift with up or down: the range follows the selection once its row has been read
+    extend: bool,
     /// The position of the list to select once its row has been read (keys up and down)
     select_at: Option<usize>,
     /// The position to scroll into view once the height of the list is known
@@ -126,7 +136,6 @@ pub struct State {
     first: usize,
     visible: usize,
     height: f32,
-    save: Task<Option<Result<String, String>>>,
     /// A short message for the bottom of the window
     message: Option<String>,
 }
@@ -145,6 +154,10 @@ impl State {
         self.selected.as_ref().map(|r| r.number)
     }
 
+    pub fn picked(&self) -> Vec<u64> {
+        self.picked.numbers().collect()
+    }
+
     pub fn visible(&self) -> usize {
         self.visible
     }
@@ -157,6 +170,11 @@ impl State {
 impl State {
     fn open(&mut self, filters: Filters, goto: Option<u64>, live: bool, finished: bool) {
         self.field.set(&filters.display);
+        // the packets chosen belong to their capture
+        if self.filters.as_ref().map(|f| f.capture) != Some(filters.capture) {
+            self.picked = Picked::default();
+            self.anchor = None;
+        }
         self.filters = Some(filters);
         self.rows.clear();
         self.total = 0;
@@ -319,13 +337,66 @@ impl State {
         self.reveal(target);
     }
 
-    /// Selects the row waited for, once it has been read
+    /// Selects the row waited for, once it has been read; with Shift the range follows it
     fn take_select_at(&mut self) {
         if let Some(position) = self.select_at
             && let Some(row) = self.rows.get(&position)
         {
+            let number = row.number;
             self.selected = Some(row.clone());
             self.select_at = None;
+            if std::mem::take(&mut self.extend) {
+                let anchor = *self.anchor.get_or_insert(number);
+                self.range = Some((anchor, number));
+            } else {
+                self.anchor = Some(number);
+            }
+        }
+    }
+
+    /// A row clicked: alone it is the selection, with Ctrl it is taken in or out of the packets
+    /// chosen, with Shift the packets from the start of the range to it are chosen
+    fn click(&mut self, position: usize, modifiers: egui::Modifiers) {
+        let Some(row) = self.rows.get(&position).cloned() else {
+            return;
+        };
+        let number = row.number;
+        if modifiers.shift {
+            let anchor = self
+                .anchor
+                .or_else(|| self.selected.as_ref().map(|s| s.number))
+                .unwrap_or(number);
+            self.anchor = Some(anchor);
+            self.range = Some((anchor, number));
+        } else if modifiers.command {
+            if self.picked.is_empty()
+                && let Some(selected) = &self.selected
+                && selected.number != number
+            {
+                self.picked.insert(selected.number);
+            }
+            self.picked.toggle(number);
+            self.anchor = Some(number);
+        } else {
+            self.picked = Picked::default();
+            self.anchor = Some(number);
+        }
+        self.selected = Some(row);
+        self.select_at = None;
+        self.follow = false;
+    }
+
+    /// Whether a row is drawn as selected
+    fn is_picked(&self, number: u64) -> bool {
+        self.selected.as_ref().is_some_and(|s| s.number == number) || self.picked.contains(number)
+    }
+
+    /// The packets an export takes as "selected": those chosen, else the selected one
+    fn chosen(&self) -> Picked {
+        if self.picked.is_empty() {
+            Picked::of(self.selected.as_ref().map(|s| s.number))
+        } else {
+            self.picked.clone()
         }
     }
 
@@ -434,7 +505,12 @@ enum Step {
 /// What the user asked for in this frame
 #[derive(Default)]
 struct Actions {
-    save: bool,
+    /// Opens the dialog of the export
+    export: bool,
+    /// Chooses all packets the list shows (Ctrl+A)
+    pick_all: bool,
+    /// Lets go of the packets chosen
+    unpick: bool,
     statistics: bool,
     capture: bool,
     /// To the page of the connections of the connection filter
@@ -457,7 +533,7 @@ pub fn show(app: &mut App, ui: &mut Ui, display: &str, connections: &str, goto: 
     let mut actions = Actions::default();
     if !running {
         head(ui, &t.get("nav-packets"), None, |_| {});
-        if widgets::no_capture(ui, t) {
+        if widgets::no_capture(ui, t, app.live.status.file_source) {
             app.go(Page::Capture);
         }
         return;
@@ -500,13 +576,18 @@ pub fn show(app: &mut App, ui: &mut Ui, display: &str, connections: &str, goto: 
             });
     }
     load_block(state, &ctx, t, &engine, &index, live);
-    if let Some(Some(result)) = state.save.take() {
-        let text = match result {
-            Ok(path) => t.get1("gui-saved", "path", path),
-            Err(e) => t.get1("gui-save-failed", "error", e),
-        };
-        state.message = None;
-        app.toast(text);
+    // a range chosen with Shift: the packets the list shows between its ends
+    if let Some((a, b)) = state.range.take() {
+        let numbers = crate::view::export::numbers_between(
+            t,
+            &engine,
+            &index,
+            &filters.display,
+            &filters.connections,
+            a,
+            b,
+        );
+        state.picked = Picked::of(numbers);
     }
 
     let state = &mut app.pages.packets;
@@ -520,15 +601,10 @@ pub fn show(app: &mut App, ui: &mut Ui, display: &str, connections: &str, goto: 
         Some(&t.get("packets-subtitle")),
         |ui| {
             if has_store {
-                let save = if filtered {
-                    "packets-download-filtered"
-                } else {
-                    "packets-download"
-                };
-                actions.save = widgets::icon_text_button(
+                actions.export = widgets::icon_text_button(
                     ui,
                     Some(icons::DOWNLOAD),
-                    &t.get(save),
+                    &t.get("export-button"),
                     Kind::Secondary,
                     false,
                 )
@@ -588,7 +664,7 @@ pub fn show(app: &mut App, ui: &mut Ui, display: &str, connections: &str, goto: 
         };
         app.toast(text);
     }
-    run_actions(app, &ctx, actions, display, connections);
+    run_actions(app, actions, display, connections);
 }
 
 /// Where the note on the selection stands (`here` of `connNote`): it leaves out the way to itself
@@ -666,28 +742,34 @@ pub(super) fn selection_note(
     click
 }
 
-fn run_actions(
-    app: &mut App,
-    ctx: &egui::Context,
-    actions: Actions,
-    display: &str,
-    connections: &str,
-) {
+fn run_actions(app: &mut App, actions: Actions, display: &str, connections: &str) {
     let t = app.t;
-    if actions.save {
-        let (engine, index) = (app.engine.clone(), app.index.clone());
-        let (display, connections) = (display.to_owned(), connections.to_owned());
-        app.pages.packets.save.start(ctx, move || {
-            let file = pcap_file(t, &engine, &index, &display, &connections)?;
-            let path = rfd::FileDialog::new()
-                .set_file_name(&file.name)
-                .save_file()?;
-            Some(
-                std::fs::write(&path, &file.data)
-                    .map(|()| path.display().to_string())
-                    .map_err(|e| e.to_string()),
-            )
-        });
+    if actions.unpick {
+        app.pages.packets.picked = Picked::default();
+    }
+    if actions.pick_all {
+        let numbers = crate::view::export::numbers(
+            t,
+            &app.engine,
+            &app.index,
+            display,
+            connections,
+            Which::Shown,
+            &Picked::default(),
+        );
+        app.pages.packets.picked = Picked::of(numbers.unwrap_or_default());
+    }
+    if actions.export {
+        let state = &app.pages.packets;
+        let filtered = !display.is_empty() || !connections.is_empty();
+        let request = super::export::Request {
+            display: display.to_owned(),
+            connections: connections.to_owned(),
+            picked: state.chosen(),
+            shown: (filtered && state.received).then_some(state.total),
+            single: false,
+        };
+        super::export::open(app, request);
     }
     if actions.statistics {
         app.go(Page::Statistics {
@@ -800,7 +882,9 @@ fn list_card(
             &FILTER_EXAMPLES,
             |ui| color_keys(ui, t),
         );
-        if let Some(selected) = state.selected.clone() {
+        if state.picked.len() > 1 {
+            picked_bar(ui, t, state.picked.len(), actions);
+        } else if let Some(selected) = state.selected.clone() {
             selection_bar(ui, t, &selected, actions);
         }
         let body = (ui.available_height() - HEAD_H - FOOT_H).max(4.0 * ROW_H);
@@ -940,6 +1024,41 @@ fn selection_bar(ui: &mut Ui, t: Lang, row: &PacketRow, actions: &mut Actions) {
     widgets::rule(ui);
 }
 
+/// The bar of the packets chosen with Ctrl and Shift (`.selbar`): how many, export, let go
+fn picked_bar(ui: &mut Ui, t: Lang, count: u64, actions: &mut Actions) {
+    let p = palette(ui.ctx());
+    Frame::new()
+        .fill(p.accent_bg)
+        .inner_margin(Margin::symmetric(theme::SP3 as i8, 6))
+        .show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            let size = vec2(ui.available_width(), widgets::CONTROL_SM_H);
+            ui.allocate_ui_with_layout(size, Layout::left_to_right(Align::Center), |ui| {
+                ui.spacing_mut().item_spacing.x = theme::SP2;
+                ui.label(
+                    egui::RichText::new(t.get1(
+                        "packets-picked",
+                        "count",
+                        format::count(t, u128::from(count)),
+                    ))
+                    .font(semibold_font(theme::FS_SM))
+                    .color(p.text),
+                );
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    ui.spacing_mut().item_spacing.x = theme::SP2;
+                    if widgets::small_button(ui, t.get("packets-unpick"), Kind::Secondary).clicked()
+                    {
+                        actions.unpick = true;
+                    }
+                    if widgets::small_button(ui, t.get("export-button"), Kind::Primary).clicked() {
+                        actions.export = true;
+                    }
+                });
+            });
+        });
+    widgets::rule(ui);
+}
+
 /// The small primary button with its key (`.btn.sm.primary` with `kbd`)
 fn open_button(ui: &mut Ui, text: &str, key: &str) -> egui::Response {
     let p = palette(ui.ctx());
@@ -994,6 +1113,21 @@ fn keys(ui: &Ui, state: &mut State, live: bool, actions: &mut Actions) {
     }
     let page = state.visible.saturating_sub(1).max(1) as i32;
     let plain = egui::Modifiers::NONE;
+    let picking = !state.picked.is_empty();
+    let (shift_down, shift_up, all, escape) = ui.input_mut(|i| {
+        (
+            i.consume_key(egui::Modifiers::SHIFT, Key::ArrowDown),
+            i.consume_key(egui::Modifiers::SHIFT, Key::ArrowUp),
+            i.consume_key(egui::Modifiers::COMMAND, Key::A),
+            picking && i.consume_key(plain, Key::Escape),
+        )
+    });
+    if shift_down || shift_up {
+        state.extend = true;
+        state.move_selection(shift_down);
+    }
+    actions.pick_all |= all;
+    actions.unpick |= escape;
     let (down, up, enter, step) = ui.input_mut(|i| {
         let step = [
             (Key::Home, Step::First),
@@ -1124,6 +1258,7 @@ fn table(
     }
     let mut click = None;
     let mut open = None;
+    let mut menu = None;
     let mut animating = false;
     let output = area.show_rows(ui, ROW_H, state.total, |ui, range| {
         ui.spacing_mut().item_spacing.y = 0.0;
@@ -1135,10 +1270,7 @@ fn table(
             };
             response
                 .widget_info(|| WidgetInfo::labeled(egui::Role::Row, true, r.number.to_string()));
-            let selected = state
-                .selected
-                .as_ref()
-                .is_some_and(|s| s.number == r.number);
+            let selected = state.is_picked(r.number);
             let base = p.row(r.color).unwrap_or(p.surface);
             let fill = if selected {
                 p.accent
@@ -1161,17 +1293,34 @@ fn table(
             if response.double_clicked() {
                 open = Some(r.number);
             } else if response.clicked() {
-                click = Some(position);
+                click = Some((position, ui.input(|i| i.modifiers)));
+            } else if response.secondary_clicked() && !selected {
+                // a row outside the packets chosen is chosen before its menu opens
+                click = Some((position, egui::Modifiers::NONE));
             }
+            response.context_menu(|ui| {
+                if ui.button(t.get("export-button")).clicked() {
+                    menu = Some(true);
+                }
+                if ui.button(t.get("packets-unpick")).clicked() {
+                    menu = Some(false);
+                }
+            });
         }
     });
     if animating {
         ui.ctx().request_repaint();
     }
-    if let Some(position) = click {
-        state.selected = state.rows.get(&position).cloned();
-        state.select_at = None;
-        state.follow = false;
+    if let Some((position, modifiers)) = click {
+        state.click(position, modifiers);
+    }
+    match menu {
+        Some(true) => actions.export = true,
+        Some(false) => {
+            actions.unpick = true;
+            state.selected = None;
+        }
+        None => {}
     }
     if let Some(number) = open {
         actions.open = Some(number);

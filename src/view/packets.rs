@@ -1,6 +1,6 @@
 //! The packets kept of the capture, as the interface shows them: one long list with a display
 //! filter (only the rows in view are read, in blocks, like in a packet analyzer), the details of one
-//! packet with its layers and a hex dump, and the export as a PCAP file.
+//! packet with its layers and a hex dump (the export is in `export.rs`).
 
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::fmt::Write;
@@ -465,6 +465,18 @@ fn analyzed(store: &SharedPacketStore, numbers: &[u64]) -> HashMap<u64, Note> {
 
 /// The rows of these packets (those dropped meanwhile are left out)
 fn rows(store: &SharedPacketStore, numbers: &[u64]) -> Vec<PacketRow> {
+    let mut rows = Vec::with_capacity(numbers.len());
+    for_rows(store, numbers, |row, _, _, _, _| rows.push(row));
+    rows
+}
+
+/// Calls `f` with the row of each of these packets (those dropped meanwhile are left out), the
+/// store, the packet, its dissection and the record of its analysis; the store is locked meanwhile
+pub(crate) fn for_rows(
+    store: &SharedPacketStore,
+    numbers: &[u64],
+    mut f: impl FnMut(PacketRow, &PacketStore, &StoredPacket, &mut Dissection, Option<&Note>),
+) {
     let records = analyzed(store, numbers);
     let calls: HashMap<u64, crate::view::calls::CallKey> = {
         let analysis = store.analysis();
@@ -475,29 +487,27 @@ fn rows(store: &SharedPacketStore, numbers: &[u64]) -> Vec<PacketRow> {
     };
     let store = store.lock();
     let first = store.first_timestamp();
-    numbers
-        .iter()
-        .filter_map(|n| store.get(*n))
-        .map(|p| {
-            let mut d = dissect_stored(&store, p).d;
-            if let Some(note) = records.get(&p.number) {
-                analysis::annotate(note, &p.data, &mut d);
-            }
-            let color = filter::color(&filter_packet(p, &d)).unwrap_or("");
-            PacketRow {
-                number: p.number,
-                time: relative_time(p.timestamp, first),
-                src: d.src,
-                dst: d.dst,
-                protocol: d.protocol,
-                length: p.orig_len,
-                info: d.info,
-                connection: p.conn.as_ref().map(|(key, _)| *key),
-                color,
-                call: calls.get(&p.number).copied(),
-            }
-        })
-        .collect()
+    for p in numbers.iter().filter_map(|n| store.get(*n)) {
+        let mut d = dissect_stored(&store, p).d;
+        let note = records.get(&p.number);
+        if let Some(note) = note {
+            analysis::annotate(note, &p.data, &mut d);
+        }
+        let color = filter::color(&filter_packet(p, &d)).unwrap_or("");
+        let row = PacketRow {
+            number: p.number,
+            time: relative_time(p.timestamp, first),
+            src: d.src.clone(),
+            dst: d.dst.clone(),
+            protocol: d.protocol,
+            length: p.orig_len,
+            info: d.info.clone(),
+            connection: p.conn.as_ref().map(|(key, _)| *key),
+            color,
+            call: calls.get(&p.number).copied(),
+        };
+        f(row, &store, p, &mut d, note);
+    }
 }
 
 pub const FILTER_EXAMPLES: [&str; 8] = [
@@ -620,7 +630,7 @@ pub struct HexLine {
     pub text: Vec<(usize, char)>,
 }
 
-fn hex_dump(data: &[u8]) -> Vec<HexLine> {
+pub(crate) fn hex_dump(data: &[u8]) -> Vec<HexLine> {
     data.chunks(16)
         .enumerate()
         .map(|(line, chunk)| {
@@ -899,19 +909,8 @@ pub struct PacketDetail {
     pub call: Option<(crate::view::calls::CallKey, String)>,
 }
 
-/// The details of packet `n`, if it is kept
-pub fn packet_detail(t: Lang, engine: &Engine, n: u64) -> Option<PacketDetail> {
-    let shared = engine.lock().packets.clone()?;
-    let (note, related) = related_packets(t, &shared, n);
-    let call = crate::view::calls::call_of(t, engine, n);
-    let store = shared.lock();
-    let packet = store.get(n)?;
-    let link_type = store.link_type();
-    let Dissected { mut d, more, used } = dissect_stored(&store, packet);
-    if let Some(note) = &note {
-        analysis::annotate(note, &packet.data, &mut d);
-        found_by_form(t, note, &mut d);
-    }
+/// The first layer of a packet: when it came, how long it is, where from
+pub(crate) fn frame_layer(store: &PacketStore, packet: &StoredPacket) -> Layer {
     let captured = packet.data.len();
     let mut fields = vec![
         Field::new("Arrival Time", arrival_time(packet.timestamp), 0..0),
@@ -927,9 +926,13 @@ pub fn packet_detail(t: Lang, engine: &Engine, n: u64) -> Option<PacketDetail> {
     ];
     fields.push(match store.interface() {
         Some(name) => Field::new("Interface", name.to_owned(), 0..0),
-        None => Field::new("Link type", link_type_name(link_type).to_owned(), 0..0),
+        None => Field::new(
+            "Link type",
+            link_type_name(store.link_type()).to_owned(),
+            0..0,
+        ),
     });
-    let frame = Layer {
+    Layer {
         title: format!(
             "Frame {}: {} bytes on wire ({} bits), {captured} bytes captured",
             packet.number,
@@ -938,8 +941,23 @@ pub fn packet_detail(t: Lang, engine: &Engine, n: u64) -> Option<PacketDetail> {
         ),
         range: 0..captured,
         fields,
-    };
-    let mut layers = vec![frame];
+    }
+}
+
+/// The details of packet `n`, if it is kept
+pub fn packet_detail(t: Lang, engine: &Engine, n: u64) -> Option<PacketDetail> {
+    let shared = engine.lock().packets.clone()?;
+    let (note, related) = related_packets(t, &shared, n);
+    let call = crate::view::calls::call_of(t, engine, n);
+    let store = shared.lock();
+    let packet = store.get(n)?;
+    let Dissected { mut d, more, used } = dissect_stored(&store, packet);
+    if let Some(note) = &note {
+        analysis::annotate(note, &packet.data, &mut d);
+        found_by_form(t, note, &mut d);
+    }
+    let captured = packet.data.len();
+    let mut layers = vec![frame_layer(&store, packet)];
     layers.extend(d.layers);
     let mut related = related;
     for r in &mut related {
@@ -1002,7 +1020,7 @@ pub fn packet_detail(t: Lang, engine: &Engine, n: u64) -> Option<PacketDetail> {
 }
 
 /// Says how RTP found without SIP was found, and that a setting decides it
-fn found_by_form(t: Lang, note: &Note, d: &mut Dissection) {
+pub(crate) fn found_by_form(t: Lang, note: &Note, d: &mut Dissection) {
     let by_form = note
         .voip
         .as_ref()
@@ -1065,53 +1083,6 @@ pub fn neighbors(
             )
         }
     }
-}
-
-/// A PCAP file with the kept packets
-pub struct PcapFile {
-    /// Name with the time of the export
-    pub name: String,
-    pub data: Vec<u8>,
-}
-
-/// The kept packets (of the filters) as a PCAP file
-pub fn pcap_file(
-    t: Lang,
-    engine: &Engine,
-    index: &FilterIndex,
-    display: &str,
-    connections: &str,
-) -> Option<PcapFile> {
-    let (store, selection) = {
-        let engine = engine.lock();
-        (
-            engine.packets.clone(),
-            Selection::read(t, &engine, display, connections),
-        )
-    };
-    let store = store?;
-    let selection = selection.ok()?;
-    let data = if let Some(numbers) = selection.numbers(index, &store) {
-        let store = store.lock();
-        store.to_pcap(numbers.iter().filter_map(|n| store.get(*n)))
-    } else {
-        let store = store.lock();
-        store.to_pcap(store.iter())
-    };
-    Some(PcapFile {
-        name: pcap_name(),
-        data,
-    })
-}
-
-/// The name of an exported file, with the time of the export
-fn pcap_name() -> String {
-    #[allow(clippy::cast_possible_wrap)]
-    let now = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0, |d| d.as_secs() as i64);
-    let (y, mo, d, h, mi, s) = format::civil_utc(now);
-    format!("openpacketmon-{y:04}{mo:02}{d:02}-{h:02}{mi:02}{s:02}.pcap")
 }
 
 #[cfg(test)]
@@ -1525,6 +1496,5 @@ mod tests {
             anchor: None,
         };
         assert!(row_block(Lang::En, &engine, &index, "", "", window).is_none());
-        assert!(pcap_file(Lang::En, &engine, &index, "", "").is_none());
     }
 }

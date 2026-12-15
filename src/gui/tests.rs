@@ -593,6 +593,28 @@ fn shots() {
         });
         shot(&mut harness, &folder, &format!("goto-{suffix}"));
 
+        // several packets chosen, then the dialog of the export as text
+        harness.state_mut().go(Page::Packets {
+            filter: "tcp".to_owned(),
+            connections: String::new(),
+            goto: None,
+        });
+        settle(&mut harness);
+        harness.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
+        shot(&mut harness, &folder, &format!("picked-{suffix}"));
+        harness
+            .get_all_by_label("Exportieren …")
+            .next()
+            .unwrap()
+            .click();
+        settle(&mut harness);
+        harness.get_by_label("Text").click();
+        shot(&mut harness, &folder, &format!("export-{suffix}"));
+        harness.get_by_label("CSV").click();
+        shot(&mut harness, &folder, &format!("export-csv-{suffix}"));
+        harness.get_by_label("Abbrechen").click();
+        settle(&mut harness);
+
         harness.state_mut().go(Page::Packet(3));
         shot(&mut harness, &folder, &format!("packet-{suffix}"));
         // the structure below the bytes
@@ -1261,9 +1283,12 @@ fn the_way_back_retraces_the_steps() {
 }
 
 /// The start button of the top bar, above the one at the end of the capture page
-fn top_start_button<'a>(harness: &'a Harness<'static, App>) -> egui_kittest::Node<'a> {
+fn top_start_button<'a>(
+    harness: &'a Harness<'static, App>,
+    label: &'a str,
+) -> egui_kittest::Node<'a> {
     harness
-        .get_all_by_label("Aufzeichnung starten")
+        .get_all_by_label(label)
         .min_by(|a, b| a.rect().top().total_cmp(&b.rect().top()))
         .unwrap()
 }
@@ -1276,7 +1301,7 @@ fn the_start_button_at_the_top_starts_on_the_capture_page() {
     let mut harness = window(&fixture, Theme::Light, Lang::De);
     harness.state_mut().go(Page::Overview);
     settle(&mut harness);
-    top_start_button(&harness).click();
+    top_start_button(&harness, "Aufzeichnung starten").click();
     settle(&mut harness);
     assert_eq!(harness.state().page, Page::Capture);
     assert!(!fixture.engine.lock().is_running());
@@ -1291,8 +1316,10 @@ fn the_start_button_at_the_top_starts_on_the_capture_page() {
     let mut harness = window(&fixture, Theme::Light, Lang::De);
     settle(&mut harness);
     assert_eq!(harness.state().page, Page::Capture);
-    assert_eq!(harness.get_all_by_label("Aufzeichnung starten").count(), 2);
-    top_start_button(&harness).click();
+    // a file is opened, not started
+    assert_eq!(harness.get_all_by_label("Datei öffnen").count(), 2);
+    assert!(harness.query_by_label("Aufzeichnung starten").is_none());
+    top_start_button(&harness, "Datei öffnen").click();
     for _ in 0..100 {
         std::thread::sleep(Duration::from_millis(50));
         settle(&mut harness);
@@ -1305,6 +1332,183 @@ fn the_start_button_at_the_top_starts_on_the_capture_page() {
     if let Some(dir) = path.parent() {
         let _ = std::fs::remove_dir_all(dir);
     }
+}
+
+#[test]
+#[serial]
+fn a_file_read_is_closed_without_a_question() {
+    let fixture = engine_reading(Some(sample_file(5)));
+    let mut harness = window(&fixture, Theme::Light, Lang::De);
+    harness.state_mut().go(Page::Capture);
+    settle(&mut harness);
+    // neither paused nor stopped: closed, and another opened
+    assert!(harness.query_by_label("Beenden").is_none());
+    assert!(harness.query_by_label("Pausieren").is_none());
+    assert!(harness.query_by_label("Andere Datei öffnen …").is_some());
+    assert!(harness.query_by_label_contains("Zeitspanne").is_some());
+    // the one in the top bar and the one on the card
+    assert_eq!(harness.get_all_by_label("Datei schließen").count(), 2);
+    harness
+        .get_all_by_label("Datei schließen")
+        .min_by(|a, b| a.rect().top().total_cmp(&b.rect().top()))
+        .unwrap()
+        .click();
+    settle(&mut harness);
+    assert!(!fixture.engine.lock().is_running());
+    assert!(harness.query_by_label("Aufzeichnung beenden?").is_none());
+    assert_eq!(harness.state().page, Page::Capture);
+    // the page offers the file again
+    for _ in 0..50 {
+        settle(&mut harness);
+        if harness.get_all_by_label("Datei öffnen").count() == 2 {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    assert_eq!(harness.get_all_by_label("Datei öffnen").count(), 2);
+}
+
+/// Clicks the row of a packet in the list, with these keys held
+fn click_row(harness: &mut Harness<'static, App>, number: u64, keys: egui::Modifiers) {
+    let label = number.to_string();
+    harness
+        .get_by_role_and_label(egui::accesskit::Role::Row, &label)
+        .click_modifiers(keys);
+    settle(harness);
+}
+
+/// Waits until the export has written its file and the dialog has closed
+fn wait_for_export(harness: &mut Harness<'static, App>, path: &Path) -> String {
+    for _ in 0..200 {
+        settle(harness);
+        if !harness.state().pages.export.is_open() && path.exists() {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    assert!(!harness.state().pages.export.is_open());
+    std::fs::read_to_string(path).unwrap()
+}
+
+#[test]
+#[serial]
+fn packets_are_chosen_with_ctrl_and_shift_and_exported() {
+    let fixture = engine_with(40);
+    let mut harness = window(&fixture, Theme::Light, Lang::De);
+    harness.state_mut().go(Page::Packets {
+        filter: String::new(),
+        connections: String::new(),
+        goto: None,
+    });
+    settle(&mut harness);
+    click_row(&mut harness, 3, egui::Modifiers::NONE);
+    assert_eq!(harness.state().pages.packets.selected(), Some(3));
+    assert!(harness.state().pages.packets.picked().is_empty());
+
+    // Ctrl takes the selected packet and the one clicked
+    click_row(&mut harness, 5, egui::Modifiers::COMMAND);
+    assert_eq!(harness.state().pages.packets.picked(), [3, 5]);
+    assert!(harness.query_by_label("2 Pakete ausgewählt").is_some());
+    click_row(&mut harness, 3, egui::Modifiers::COMMAND);
+    assert_eq!(harness.state().pages.packets.picked(), [5]);
+
+    // Shift takes the range from the last click on
+    click_row(&mut harness, 8, egui::Modifiers::SHIFT);
+    assert_eq!(harness.state().pages.packets.picked(), [3, 4, 5, 6, 7, 8]);
+    harness.key_press_modifiers(egui::Modifiers::SHIFT, egui::Key::ArrowDown);
+    for _ in 0..20 {
+        settle(&mut harness);
+    }
+    assert_eq!(
+        harness.state().pages.packets.picked(),
+        [3, 4, 5, 6, 7, 8, 9]
+    );
+
+    // Esc lets go, a plain click too
+    harness.key_press(egui::Key::Escape);
+    settle(&mut harness);
+    assert!(harness.state().pages.packets.picked().is_empty());
+    harness.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
+    settle(&mut harness);
+    assert_eq!(harness.state().pages.packets.picked().len(), 40);
+    assert!(harness.query_by_label("40 Pakete ausgewählt").is_some());
+
+    // the export of the packets chosen, as CSV
+    let dir = std::env::temp_dir().join(format!("openpacketmon-export-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("chosen.csv");
+    harness.state_mut().pages.export.save_to(path.clone());
+    harness
+        .get_all_by_label("Exportieren …")
+        .next()
+        .unwrap()
+        .click();
+    settle(&mut harness);
+    assert!(harness.state().pages.export.is_open());
+    assert!(harness.query_by_label("Ausgewählte (40)").is_some());
+    harness.get_by_label("CSV").click();
+    settle(&mut harness);
+    assert!(harness.query_by_label("Komma").is_some());
+    harness.get_by_label("Speichern …").click();
+    let csv = wait_for_export(&mut harness, &path);
+    assert_eq!(csv.lines().count(), 41, "{csv}");
+    assert!(csv.starts_with("\"Nr.\","), "{csv}");
+    assert_eq!(
+        fixture.engine.lock().conf.export.format,
+        crate::config::export::ExportFormat::Csv
+    );
+
+    // a plain click lets go of the packets chosen; then all of them, as text
+    click_row(&mut harness, 2, egui::Modifiers::NONE);
+    assert!(harness.state().pages.packets.picked().is_empty());
+    let path = dir.join("all.txt");
+    harness.state_mut().pages.export.save_to(path.clone());
+    harness
+        .get_all_by_label("Exportieren …")
+        .next()
+        .unwrap()
+        .click();
+    settle(&mut harness);
+    // the one packet selected is "Ausgewählte (1)", but all of them are the default
+    assert!(harness.query_by_label("Ausgewählte (1)").is_some());
+    harness.get_by_label("Text").click();
+    harness.get_by_label("Alle gespeicherten (40)").click();
+    settle(&mut harness);
+    harness.get_by_label("Speichern …").click();
+    let text = wait_for_export(&mut harness, &path);
+    assert_eq!(text.matches("\nFrame ").count(), 40, "{text}");
+    remove_test_dir(&dir);
+}
+
+#[test]
+#[serial]
+fn the_packet_page_exports_its_packet() {
+    let fixture = engine_with(10);
+    let mut harness = window(&fixture, Theme::Light, Lang::De);
+    harness.state_mut().go(Page::Packet(4));
+    settle(&mut harness);
+    let dir = std::env::temp_dir().join(format!("openpacketmon-export1-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("one.pcap");
+    harness.state_mut().pages.export.save_to(path.clone());
+    harness.get_by_label("Exportieren …").click();
+    settle(&mut harness);
+    assert!(harness.query_by_label("Dieses Paket (4)").is_some());
+    harness.get_by_label("PCAP").click();
+    settle(&mut harness);
+    harness.get_by_label("Speichern …").click();
+    for _ in 0..200 {
+        settle(&mut harness);
+        if !harness.state().pages.export.is_open() {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    let pcap = std::fs::read(&path).unwrap();
+    // the header and one record of a packet of 60 bytes or more
+    assert!(pcap.len() > 24 + 16 + 40, "{}", pcap.len());
+    assert_eq!(&pcap[..4], &0xa1b2_c3d4_u32.to_le_bytes());
+    remove_test_dir(&dir);
 }
 
 fn text_files(folder: &Path, found: &mut Vec<PathBuf>) {

@@ -4,6 +4,7 @@ pub mod calls;
 pub mod capture;
 mod connections;
 mod entries;
+pub mod export;
 mod notifications;
 mod overview;
 mod packet;
@@ -26,6 +27,7 @@ pub struct Pages {
     pub overview: overview::State,
     pub connections: connections::State,
     pub entries: entries::State,
+    pub export: export::State,
     pub statistics: statistics::State,
     pub notifications: notifications::State,
     pub settings: settings::State,

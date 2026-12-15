@@ -8,6 +8,25 @@ The history of Sniffnet itself is in its own changelog: <https://github.com/Gyul
 
 ## [Unreleased]
 
+### Interface
+
+- Export as CSV and text besides PCAP: "Export …" on the packets page and the packet page opens a dialog with the format,
+  the packets (all, those of the filters, those selected, or the packet shown) and for CSV the separator (comma, or
+  semicolon with a byte order mark for spreadsheets with German settings), for text the layers and the hex dump. CSV
+  has the columns of the list; fields from the network that start with `=`, `+`, `-` or `@` get a `'` before them, so a
+  spreadsheet does not run them as formulas, and control characters become dots in both formats. The file is written
+  in blocks of 1,000 packets in the background, with progress and a way to stop it; a running capture goes on
+  meanwhile. The choices are kept in `conf.toml` (`[export]`)
+- Several packets can be selected in the list: Ctrl+click adds or removes one, Shift+click and Shift+arrow select a
+  range, Ctrl+A all packets shown, Esc clears the selection; a bar shows how many are selected, and the context menu
+  of a row exports them. The selection stays when the filter changes
+- A capture file is opened, not started: with the source "Capture file" the buttons say "Open file"; while it is read
+  the header says "Reading file" and offers no pause; afterwards "Close file" closes it without a question (nothing is
+  lost) and "Open another file …" reads the next one with the same settings. Ctrl+O opens a capture file from any page.
+  The card shows the time span of the file instead of a duration
+- The bar below the packet list says how many packets "match the filter" (it said "selection", which is now the packets
+  selected)
+
 ### Build
 
 - Windows builds with Rust 1.100 again. With it, the capture helper imported `WaitOnAddress` and `WakeByAddress*` from

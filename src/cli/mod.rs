@@ -111,6 +111,12 @@ mod tests {
                 expanded: true,
             },
             capture: crate::config::capture::CaptureConf { promiscuous: false },
+            export: crate::config::export::ExportConf {
+                format: crate::config::export::ExportFormat::Text,
+                separator: crate::config::export::CsvSeparator::Semicolon,
+                layers: false,
+                bytes: true,
+            },
             import_pcap_path: "whole_day.pcapng".to_string(),
             ipfix_socket: Default::default(),
             export_pcap: ExportPcap::default(),

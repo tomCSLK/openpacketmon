@@ -453,6 +453,7 @@ impl eframe::App for App {
         let ctx = ui.ctx().clone();
         self.tick(&ctx);
         frame::keys(self, &ctx);
+        pages::capture::poll_open(self, &ctx);
         frame::header(self, ui);
         frame::status_bar(self, ui);
         let p = palette(&ctx);
@@ -492,6 +493,7 @@ impl eframe::App for App {
         frame::toast(&mut self.toast, &ctx);
         frame::help_dialog(self, &ctx);
         frame::stop_dialog(self, &ctx);
+        pages::export::dialog_of(self, &ctx);
         self.close_dialog(&ctx);
     }
 }

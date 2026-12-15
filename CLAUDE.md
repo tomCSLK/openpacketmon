@@ -13,7 +13,7 @@ Logo seit der neuen Oberfläche: Zeichen C „Lupe über Paketen“ (`resources/
 |---|---|---|
 | `CLAUDE.md` | Regeln und Grundwissen für jede Sitzung | automatisch |
 | `CLAUDE.local.md` | Laptop, gemeldeter Befund beim Original, Pfade zu nicht öffentlichen Projekten (gitignored) | automatisch |
-| `PLAN.md` | oben der Stand; Entscheidungen (0), Lizenzprüfung (1), Bestandsaufnahme und Phasen 1–4 (2–4, Verlauf), Vorhaben 5.1–5.11, offene Punkte (5) | **maßgeblich**, vor Arbeit am Vorhaben lesen |
+| `PLAN.md` | oben der Stand; Entscheidungen (0), Lizenzprüfung (1), Bestandsaufnahme und Phasen 1–4 (2–4, Verlauf), Vorhaben 5.1–5.13, offene Punkte (5) | **maßgeblich**, vor Arbeit am Vorhaben lesen |
 | `docs/windows.md` | alles zu Windows: Einrichten, Code-Unterschiede, Tests, Installer, Code-Signatur, CI, offene Punkte | vor Arbeit unter oder für Windows |
 | `docs/entwurf/` | klickbarer Entwurf der neuen Oberfläche (HTML, erfundene Daten), `README.md` dort | vor Arbeit an der Oberfläche |
 | `README.md`, `CHANGELOG.md`, `SECURITY.md`, `CONTRIBUTING.md`, `NOTICE` | öffentlich, Englisch | bei Bedarf |
@@ -103,7 +103,8 @@ Fassung bis 2026-11-09 (mit dem Verlauf der Browser-Oberfläche) steht in der Gi
 
 Maßgeblich ist `PLAN.md` (oben „Stand“, Abschnitt 5). Kurz (2026-12-15):
 
-- **serde_json 1.0.157** (2026-12-15) wegen neuer RustSec-Meldungen; CHANGELOG unter „Unreleased“.
+- **Test-Paket 0.5.6** (2026-12-15): Export als PCAP/CSV/Text mit Mehrfachauswahl (`PLAN.md` 5.12, `src/view/export.rs`,
+  `src/gui/pages/export.rs`); bei einer Datei „Datei öffnen/schließen“, Strg+O (5.13). serde_json 1.0.157 (CHANGELOG „Unreleased“).
 - **v0.5.4** ist released (2026-11-25, Linux) mit Aufbau und Graphen (unten); der **signierte Windows-Installer** ist am 2026-11-26
   hinzugefügt (Rust 1.99.1, Tests grün, Update über 0.5.2 beim Nutzer ohne Probleme; `docs/windows.md` oben unter „v0.5.4“).
 - **Aufbau (Paketdiagramm)** (`PLAN.md` 5.11, 2026-11-25): auf der Seite Paket rechts unter dem Hex-Dump die Kopfzeilen jeder
@@ -123,7 +124,6 @@ Maßgeblich ist `PLAN.md` (oben „Stand“, Abschnitt 5). Kurz (2026-12-15):
   Einstellung `capture.promiscuous` (Standard an), Schalter auf der Seite Aufzeichnung, Helfer-Option `--promisc on|off` mit Rückfall
   ohne den Modus, Zustand in `Ready` und in der laufenden Aufzeichnung. Am TAP unter Linux bestätigt; offen Windows
   (`docs/windows.md` oben unter „0.5.1 und 0.5.2“), Schritte 3 und 4.
-- **Startknopf oben** (`PLAN.md` 5.6, 2026-11-12, Test-Paket 0.5.2): startet auf der Seite Aufzeichnung jetzt wie der untere (vorher nur Seitenwechsel).
 - **v0.5.0** ist released (2026-11-10) mit neuer Oberfläche und VoIP, für Linux und mit **signiertem Windows-Installer** (am selben Tag
   hinzugefügt). Smart App Control sperrt unter Windows Proc-Macro-DLLs, Abhilfe in `docs/windows.md` oben.
 - **Neue Oberfläche im Stil von opensecmon** (`PLAN.md` 5.6, `docs/entwurf/`): am 2026-11-10 in egui umgesetzt (Stufen A–D: Farben und

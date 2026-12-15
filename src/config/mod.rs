@@ -5,6 +5,7 @@ pub mod capture;
 pub mod conf;
 pub mod config_device;
 pub mod config_updates;
+pub mod export;
 pub mod export_pcap;
 pub mod favorite;
 pub mod filters;

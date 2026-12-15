@@ -83,7 +83,7 @@ pub fn show(app: &mut App, ui: &mut Ui, kind: Favorite) {
     let title = t.get(&format!("nav-{code}s"));
     if !app.live.running {
         head(ui, &title, None, |_| {});
-        if widgets::no_capture(ui, t) {
+        if widgets::no_capture(ui, t, app.live.status.file_source) {
             app.go(Page::Capture);
         }
         return;

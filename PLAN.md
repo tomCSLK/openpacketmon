@@ -2,6 +2,12 @@
 
 **Stand: 2026-12-15.**
 
+- **Test-Paket 0.5.6** (2026-12-15, auf Ansage des Nutzers): Version in `Cargo.toml` und `capture/Cargo.toml` auf 0.5.6 (0.5.5 war
+  das Windows-Test-Paket), `dev/build-deb.sh` → `target/debian/openpacketmon_0.5.6-1_amd64.deb` (SHA-256 `d09adf7c…0d28aced`), installieren
+  mit `sudo apt install ./target/debian/openpacketmon_0.5.6-1_amd64.deb`. Enthält 5.12, 5.13, die Korrektur aus 5.9 und serde_json 1.0.157.
+- **Umgesetzt (2026-12-15, „go“ des Nutzers):** Export als CSV und Text mit Dialog und Fortschritt,
+  Mehrfachauswahl in der Paketliste (5.12); mit einer Datei als Quelle „Datei öffnen“, „Datei schließen“, „Andere Datei öffnen …“
+  und Strg+O (5.13). Tests 449 + Helfer/Parser/MCP grün, Clippy, fmt, Lizenzhinweise grün.
 - **Abhängigkeiten (2026-12-15, „go“ des Nutzers):** Die wöchentliche CI war seit 2026-12-07 rot, nur `cargo deny` an drei neuen
   Meldungen zu serde_json (RUSTSEC-2026-0649, -0650 Stack-Überlauf bei tief verschachteltem JSON, -0659). serde_json 1.0.157, dazu
   serde/serde_core/serde_derive 1.0.230 und pin-project-lite 0.2.19 statt zurückgezogener Versionen; Mindest-Rust 1.71 bzw. 1.37, also
@@ -2180,7 +2186,120 @@ Block „Data“).
 (10 in `view::diagram::tests` und die übrigen neuen), vom Nutzer von Hand geprüft, ohne Befund (`docs/windows.md` oben unter „v0.5.4“).
 **Offen:** Test durch den Nutzer im Alltag.
 
-## 5. Offene Punkte (Stand 2026-11-26)
+#### 5.12 Export als CSV und Text, Mehrfachauswahl in der Paketliste (Wunsch des Nutzers, 2026-12-15; „go“ am 2026-12-15, umgesetzt)
+
+**Wunsch des Nutzers (2026-12-15):** Die Aufzeichnung oder ausgewählte Pakete als CSV und als reinen Text exportieren.
+
+**Heute im Programm:** Die Seite Pakete hat oben „Als PCAP speichern“ bzw. „Auswahl als PCAP speichern“, wobei „Auswahl“ die Pakete
+des Anzeige- und Verbindungsfilters meint (`pcap_file` in `src/view/packets.rs`, Speichern im Hintergrund über `rfd` in
+`run_actions` von `src/gui/pages/packets.rs`). Die Liste kennt nur **ein** gewähltes Paket (`selected`), keine Mehrfachauswahl.
+Bausteine für Text gibt es schon für die Zwischenablage: `layers_text` (Schichten als eingerückter Baum), `dump_text` (Hex-Dump),
+`clean` (Steuerzeichen aus dem Netz durch „.“). `pcap_file` hält die Sperre des Paketspeichers über den ganzen Export.
+
+**Vorschlag:**
+1. **Ein Knopf „Exportieren …“** statt „Als PCAP speichern“ (Seite Pakete oben, dazu im Kontextmenü der Liste und auf der Seite
+   Paket). Er öffnet einen Dialog:
+   - **Format:** PCAP | CSV | Text (Umschalter).
+   - **Pakete:** Alle (Anzahl) | Angezeigte, also die des Filters (Anzahl, nur mit Filter) | Ausgewählte (Anzahl, nur mit Auswahl).
+     Paket-Seite: vorgewählt „dieses Paket“.
+   - **CSV:** Spalten wie in der Liste (Nr., Zeit, Quelle, Ziel, Protokoll, Länge, Info), Zeit wie in der Liste eingestellt; Kopfzeile
+     in der Sprache der Oberfläche; Trennzeichen Komma (wie Wireshark und RFC 4180) oder Semikolon (deutsches Excel); UTF-8.
+   - **Text:** je Paket die Zeile der Liste, wahlweise darunter die Schichten (Baum wie „Schichten kopieren“) und die Bytes
+     (Hex-Dump wie „Hex-Dump kopieren“); Pakete durch Leerzeile getrennt; abgeschnittene Pakete („Nur Kopfdaten“) gekennzeichnet.
+   - „Speichern …“ öffnet den Dateidialog mit `openpacketmon-JJJJMMTT-hhmmss.pcap|csv|txt`. Die letzte Wahl (Format, Trennzeichen,
+     Inhalt) merkt sich `conf.toml`.
+2. **Sicherheit:** Inhalte kommen aus dem Netz. CSV: Felder nach RFC 4180 in Anführungszeichen, Steuerzeichen durch „.“, und
+   Zellen, die mit `=`, `+`, `-`, `@`, Tab oder CR beginnen, bekommen ein `'` davor (sonst führt Excel/LibreOffice sie als Formel aus,
+   „CSV-Injection“). Text: `clean` wie bei der Zwischenablage.
+3. **Große Aufzeichnungen:** bis 2 Millionen Pakete; mit Schichten und Bytes werden das Gigabytes. Deshalb in die Datei streamen
+   (`BufWriter`), im Hintergrund, die Sperre des Speichers nur je Block (z. B. 1 000 Pakete), damit die laufende Aufzeichnung nicht
+   steht; Fortschritt und „Abbrechen“ im Dialog bzw. als Meldung; bei mehr als 100 000 Paketen mit Schichten ein Hinweis auf die Größe.
+   PCAP bekommt denselben Weg (heute alles im Speicher und unter einer Sperre).
+4. **Mehrfachauswahl in der Paketliste:** Strg+Klick nimmt ein Paket dazu oder heraus, Umschalt+Klick einen Bereich, Strg+A alle
+   angezeigten, Esc hebt sie auf; Umschalt+Pfeil erweitert. Gespeichert als Bereiche von Paketnummern (nicht Positionen, die sich
+   durch Filter und Ringpuffer verschieben); bleibt beim Wechsel des Filters, verdrängte Pakete fallen heraus, eine neue Aufzeichnung
+   leert sie. Die Leiste unter der Liste zeigt „3 Pakete ausgewählt“ mit „Exportieren …“ und „Auswahl aufheben“; Enter/Doppelklick
+   öffnet weiter das eine Paket unter dem Zeiger. Rechtsklick: Kontextmenü „Ausgewählte exportieren …“, „Auswahl aufheben“.
+5. **Seitendaten** in `src/view/export.rs` (ohne Oberfläche): Auswahl der Paketnummern, Zeilen für CSV und Text, Schreiben in einen
+   `Write`; Einheitentests (Anführungszeichen, Trennzeichen, CSV-Injection, Steuerzeichen, abgeschnittene Pakete, leere Auswahl,
+   Ringpuffer). Oberfläche: Dialog in `src/gui/pages/packets.rs` bzw. eigener Datei, Auswahl in der Liste; GUI-Tests (Strg/Umschalt-Klick,
+   Dialog, Export in einen Ordner im Scratchpad) und Bildtest. Texte in `locales/de` und `locales/en`; `stop-save-hint` und
+   `capture-packets-hint` sprechen dann von „Exportieren“ statt „Als PCAP speichern“.
+6. Nicht vorgesehen: JSON/PDML/PSML (Formate von Wireshark), Export einzelner Spalten, „Markieren“ als zweite, dauerhafte Auswahl.
+
+**Entscheidung des Nutzers (2026-12-15, „go“ für 5.12 und 5.13, „wie empfohlen“):** Trennzeichen wählbar, Komma als Standard; „Text“
+standardmäßig mit Zeilen und Schichten, Hex-Dump zuschaltbar; Mehrfachauswahl gleich mit; kein HTML-Entwurf, gleich in egui mit
+Bildschirmfotos; Strg+O (5.13) mit.
+
+**Offene Fragen (beantwortet, oben):** Trennzeichen als Wahl im Dialog oder fest; Standard für „Text“ (nur Zeilen oder mit Schichten);
+Mehrfachauswahl jetzt mit oder erst in einem zweiten Schritt (ohne sie gibt es „Alle“, „Angezeigte“ und das eine gewählte Paket);
+vorher ein HTML-Entwurf des Dialogs in `docs/entwurf/` oder gleich in egui mit Bildschirmfotos zur Abnahme.
+
+**Aufwand (Schätzung):** Export mit Dialog, CSV und Text ohne Mehrfachauswahl ½–1 Tag; Mehrfachauswahl dazu ½ Tag; Streaming und
+Fortschritt für PCAP mit.
+
+**Umgesetzt (2026-12-15), im Test-Paket 0.5.6:**
+- Seitendaten `src/view/export.rs` (Tests in `export/tests.rs`): `Picked` (gewählte Pakete als Bereiche von Paketnummern),
+  `numbers` (Alle, Angezeigte, Ausgewählte), `numbers_between` (Bereich mit Umschalt, nach dem Filter der Liste; mit einem Filter,
+  der sich nicht lesen lässt, keiner), `write` (PCAP, CSV, Text in Blöcken zu 1 000 Paketen, Fortschritt `Progress`, Abbruch
+  zwischen zwei Blöcken). CSV: alle Felder in Anführungszeichen, CRLF, Kopfzeile in der Sprache der Oberfläche; Felder aus dem Netz
+  (Quelle, Ziel, Protokoll, Info) mit `=`, `+`, `-`, `@` am Anfang bekommen `'` davor; Semikolon schreibt eine BOM (sonst liest Excel
+  mit deutschen Einstellungen UTF-8 falsch). Text: Spalten in fester Breite, mit Schichten (Frame-Schicht wie auf der Seite Paket) und
+  Hex-Dump jedes Pakets eigener Block mit Kopfzeile; Steuerzeichen außer Zeilenumbruch durch „.“.
+- Dafür umgebaut: `rows` in `view/packets.rs` als `for_rows` (eine Funktion je Paket, Sperre je Block), `frame_layer` aus
+  `packet_detail` herausgelöst, `to_pcap` in `pcap_header` und `pcap_record` geteilt (`to_pcap` nur noch für Tests);
+  `pcap_file` entfällt.
+- Einstellung `[export]` in `conf.toml` (`src/config/export.rs`: `format`, `separator`, `layers` Standard an, `bytes`).
+- Dialog `src/gui/pages/export.rs`: Format, Pakete (mit Anzahl), Trennzeichen bzw. Schichten/Hex-Dump, Hinweis je Format, Warnung ab
+  100 000 Paketen mit Schichten, Fortschritt, „Abbrechen“ (löscht die halbe Datei). Geöffnet von „Exportieren …“ auf der Seite Pakete
+  (oben, in der Leiste der Auswahl, im Kontextmenü einer Zeile) und auf der Seite Paket („Dieses Paket“).
+- Mehrfachauswahl in `src/gui/pages/packets.rs`: Strg+Klick, Umschalt+Klick, Umschalt+Pfeil, Strg+A, Esc; Leiste „N Pakete
+  ausgewählt“ mit „Exportieren …“ und „Auswahl aufheben“; Rechtsklick auf eine Zeile außerhalb der Auswahl wählt sie vorher. Eine neue
+  Aufzeichnung leert die Auswahl. Tastenhilfe ergänzt.
+- Wortwahl: Die Leiste unter der Liste sagte „passen zur Auswahl“ und meinte den Filter; jetzt „passen zum Filter“ (auch beim Sprung
+  zu einem Paket außerhalb).
+- Geprüft: Einheitentests (Bereiche, CSV-Injection, Trennzeichen und BOM, Text mit und ohne Schichten/Bytes, Steuerzeichen, PCAP gleich
+  `to_pcap`, 2 500 Pakete in Blöcken, Abbruch, verdrängte Pakete, Auswahl je Wahl, Bereich mit Filter), GUI-Tests (Strg/Umschalt-Klick,
+  Umschalt+Pfeil, Esc, Strg+A, Export als CSV und Text in eine Datei, Export auf der Seite Paket als PCAP), Bildtest `picked`, `export`,
+  `export-csv` hell und dunkel angesehen. Von Hand offen: der echte Dateidialog, ein großer Export (Fortschritt, Abbrechen), Öffnen der
+  CSV in LibreOffice/Excel.
+
+#### 5.13 Eine Datei öffnen statt „Aufzeichnung starten“ (Befund des Nutzers, 2026-12-15; „go“ am 2026-12-15, umgesetzt)
+
+**Befund des Nutzers (2026-12-15, Bildschirmfoto):** Mit der Quelle „Aufzeichnungsdatei“ stehen oben und unten „Aufzeichnung starten“, danach
+„Beenden“; das verwirrt, man öffnet eine Datei.
+
+**Heute im Programm** (geprüft mit dem Bildtest `running-light`): vor dem Start beide Knöpfe „Aufzeichnung starten“ (`no-capture-start`
+in `src/gui/frame.rs`, `capture-start` in `src/gui/pages/capture.rs`). Während des Lesens zeigt die Kopfleiste „Aufzeichnung läuft“ mit
+Pausieren und Stopp, danach „Datei gelesen“ mit Stopp „Beenden“; die Karte „Datei vollständig gelesen“, „Beenden“ mit „Beim Beenden
+werden die gesammelten Daten verworfen.“ und der Rückfrage „Aufzeichnung beenden?“. Die Quelle steht in `conf.toml`
+(`capture_source_picklist`); die Kopfleiste weiß über `CaptureChip` nur den Namen der Quelle, nicht, dass es eine Datei ist.
+
+**Vorschlag:**
+1. **Vor dem Öffnen:** Mit der Quelle Datei heißen beide Knöpfe **„Datei öffnen“** (Symbol Datei statt Play). Die Kopfleiste richtet sich
+   nach der gewählten Quelle in `conf.toml`; Adapter und IPFIX behalten „Aufzeichnung starten“.
+2. **Beim Lesen:** Kopfleiste und Karte „Datei wird gelesen“; kein Pausieren für Dateien (bringt beim Lesen nichts).
+3. **Danach:** „Beenden“ wird **„Datei schließen“** (Symbol X), Hinweis „Die gelesenen Daten werden verworfen, die Datei bleibt
+   unverändert.“ **Ohne Rückfrage**, weil nichts verloren geht (die Datei ist noch da; wie Wireshark bei einer unveränderten Datei).
+   Die Karte zeigt „Zeitspanne“ statt „Dauer“.
+4. Dazu **„Andere Datei öffnen …“** auf der Karte: schließt die Datei, öffnet den Dateidialog und liest die neue Datei mit denselben
+   Einstellungen (BPF-Filter, Paketspeicher). Nach „Datei schließen“ steht die Seite Aufzeichnung wieder mit der Quelle Datei da.
+5. Umsetzung: `CaptureChip` und `RunningCapture` bekommen die Art der Quelle; Texte in `locales/de` und `locales/en` (neue Schlüssel,
+   alte bleiben für Adapter und IPFIX); GUI-Tests für die Beschriftungen je Quelle und das Schließen ohne Rückfrage; Bildtest.
+6. Optional (eigene Frage): Strg+O öffnet von überall den Dateidialog und liest die Datei sofort.
+
+**Aufwand (Schätzung):** 2–3 Stunden, mit „Andere Datei öffnen“ und Strg+O etwa ein halber Tag.
+
+**Umgesetzt (2026-12-15), im Test-Paket 0.5.6:** `Status.file_source` (Quelle der Einstellungen) und `CaptureChip.file`/`RunningCapture.file`
+in `src/view/`; Kopfleiste (`src/gui/frame.rs`), Seite Aufzeichnung und die leeren Seiten (`widgets::no_capture`) zeigen mit einer
+Datei „Datei öffnen“ (auf der Seite Aufzeichnung nach der Quelle im Formular). Beim Lesen „Datei wird gelesen“, kein Pausieren; danach
+„Datei schließen“ (Symbol X, ohne Rückfrage) und auf der Karte „Andere Datei öffnen …“, dort „Zeitspanne“ statt „Dauer“. Strg+O
+(`capture::open_file`/`poll_open`): Dateidialog von jeder Seite, schließt eine offene Datei und liest die neue mit Filter und
+Paketspeicher der Einstellungen; während einer Aufzeichnung von Adapter oder Kollektor nur ein Hinweis. Der Text `no-capture-start`
+entfällt (beide Knöpfe nehmen `capture-start`). GUI-Tests: Beschriftung je Quelle, Schließen ohne Rückfrage; Bildtest `running`,
+`capture-file` angesehen. Von Hand offen: Strg+O mit echtem Dateidialog.
+
+## 5. Offene Punkte (Stand 2026-12-15)
 
 1. Neue Oberfläche (5.6): in v0.5.0 released (2026-11-10); Test durch den Nutzer.
 2. VoIP (5.7, „go“ am 2026-11-10): Stufen 1–5 (Zerleger, Filter, Anrufe, Anhören, MCP) in v0.5.0 released; Test mit einem echten Anruf
@@ -2200,5 +2319,7 @@ Block „Data“).
 8. Helfer unter Rust 1.100 auf Windows (5.9): im Code behoben (2026-11-26), unter Windows geprüft; Windows baut wieder mit dem
    aktuellen stable. Test-Paket 0.5.5 unter Windows (2026-11-26, signiert), vom Nutzer geprüft (Aufzeichnung läuft); kein eigenes Release für 0.5.5 (Nutzer, 2026-11-26): für Nutzer ändert sich nichts, die Korrektur kommt mit der nächsten Version, die Neues bringt.
    Offen nur Schritt 7 (nur auf Ansage).
+9. Export als CSV und Text mit Mehrfachauswahl (5.12) und „Datei öffnen/schließen“ statt Aufzeichnung (5.13): umgesetzt 2026-12-15,
+   alle Prüfungen grün, Test-Paket 0.5.6; offen die Prüfung von Hand (Dateidialoge, großer Export, CSV in einer Tabelle).
 
 Die Namenssuche (früher Abschnitt 6, 2026-10-28) ist erledigt: **openpacketmon**, Marke vom Nutzer geprüft.

@@ -107,7 +107,7 @@ pub fn show(app: &mut App, ui: &mut Ui, filter: &str) {
         },
     );
     if !app.live.running {
-        if widgets::no_capture(ui, t) {
+        if widgets::no_capture(ui, t, app.live.status.file_source) {
             app.go(Page::Capture);
         }
         return;

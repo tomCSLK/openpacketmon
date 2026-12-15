@@ -416,21 +416,23 @@ fn capture_chip(app: &mut App, ui: &mut Ui, w: f32) {
         .map(|c| crate::view::CaptureChip {
             mode: c.mode,
             source: c.source.clone(),
+            file: c.file,
             time: c.time.clone(),
         })
     else {
         let on_page = app.page == Page::Capture;
         let starting = on_page && app.pages.capture.starting();
+        // the source chosen on the capture page, else the one of the settings
+        let file = if on_page {
+            app.pages.capture.chosen_file()
+        } else {
+            None
+        }
+        .unwrap_or(app.live.status.file_source);
+        let (icon, text) = pages::capture::start_button(t, file);
         let clicked = ui
             .add_enabled_ui(!starting, |ui| {
-                widgets::icon_text_button(
-                    ui,
-                    Some(icons::PLAY),
-                    &t.get("no-capture-start"),
-                    Kind::Primary,
-                    true,
-                )
-                .clicked()
+                widgets::icon_text_button(ui, Some(icon), &text, Kind::Primary, true).clicked()
             })
             .inner;
         if clicked && on_page {
@@ -441,6 +443,7 @@ fn capture_chip(app: &mut App, ui: &mut Ui, w: f32) {
         return;
     };
     let what = match chip.mode {
+        CaptureMode::Running if chip.file => t.get("cap-reading"),
         CaptureMode::Running => t.get("capture-running"),
         CaptureMode::Paused => t.get("cap-paused"),
         CaptureMode::Done => t.get("cap-done"),
@@ -449,7 +452,12 @@ fn capture_chip(app: &mut App, ui: &mut Ui, w: f32) {
     let mono = mono_font(FS_XS);
     let what_w = 8.0 + text_width(ui, &what, what_font.clone());
     let src_w = 8.0 + text_width(ui, &chip.source, mono.clone());
-    let buttons = if chip.mode == CaptureMode::Done { 1 } else { 2 };
+    // a file is not paused
+    let buttons = if chip.mode == CaptureMode::Done || chip.file {
+        1
+    } else {
+        2
+    };
     // the link: 10 px, dot, then the texts 8 px apart, 10 px; the buttons 31 px each
     let fixed = 10.0
         + 8.0
@@ -567,6 +575,7 @@ fn capture_chip(app: &mut App, ui: &mut Ui, w: f32) {
             response.on_hover_text(text).clicked()
         };
     match chip.mode {
+        _ if chip.file => {}
         CaptureMode::Running => {
             if cbtn(ui, icons::PAUSE, t.get("capture-pause"), false, false) {
                 pages::capture::pause(app);
@@ -579,7 +588,12 @@ fn capture_chip(app: &mut App, ui: &mut Ui, w: f32) {
         }
         CaptureMode::Done => {}
     }
-    if cbtn(ui, icons::STOP, t.get("capture-stop"), true, true) {
+    if chip.file {
+        // nothing is lost: the file is still there, so no question
+        if cbtn(ui, icons::X, t.get("capture-close-file"), true, true) {
+            pages::capture::stop(app);
+        }
+    } else if cbtn(ui, icons::STOP, t.get("capture-stop"), true, true) {
         app.overlays.stop = true;
     }
     ui.painter().rect_stroke(
@@ -1089,6 +1103,7 @@ pub fn help_dialog(app: &mut App, ctx: &Context) {
                 (vec!["/".into()], t.get("keys-slash")),
                 (vec!["t".into()], t.get("keys-theme")),
                 (vec!["?".into()], t.get("keys-help")),
+                (vec![ctrl.clone(), "O".into()], t.get("keys-open-file")),
                 (vec!["Alt".into(), "←".into()], t.get("keys-back")),
                 (vec!["Esc".into()], t.get("keys-esc")),
             ],
@@ -1099,6 +1114,12 @@ pub fn help_dialog(app: &mut App, ctx: &Context) {
                 (vec![ctrl.clone(), "G".into()], t.get("packets-goto")),
                 (vec!["↑".into(), "↓".into()], t.get("keys-select")),
                 (vec!["Enter".into()], t.get("keys-open")),
+                (vec![ctrl.clone(), t.get("key-click")], t.get("keys-pick")),
+                (
+                    vec![t.get("key-shift"), t.get("key-click")],
+                    t.get("keys-range"),
+                ),
+                (vec![ctrl.clone(), "A".into()], t.get("keys-pick-all")),
                 (vec![end], t.get("keys-end")),
             ],
         ),
@@ -1227,7 +1248,7 @@ pub fn keys(app: &mut App, ctx: &Context) {
         return;
     }
     let typing = ctx.egui_wants_keyboard_input();
-    let (texts, page, settings) = ctx.input(|i| {
+    let (texts, page, settings, open) = ctx.input(|i| {
         let texts: Vec<String> = if i.modifiers.ctrl || i.modifiers.alt || i.modifiers.command {
             Vec::new()
         } else {
@@ -1254,8 +1275,13 @@ pub fn keys(app: &mut App, ctx: &Context) {
             texts,
             page,
             i.modifiers.command && i.key_pressed(Key::Comma),
+            i.modifiers.command && i.key_pressed(Key::O),
         )
     });
+    if open {
+        pages::capture::open_file(app, ctx);
+        return;
+    }
     if let Some(index) = page {
         app.go(Page::of_nav(NAV[index].0));
         return;

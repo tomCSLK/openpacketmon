@@ -16,7 +16,7 @@ use crate::gui::pages::head;
 use crate::gui::theme::{self, medium_font, mono_font, mono_semibold_font, palette};
 use crate::gui::widgets::{self, Kind, Tone, end_field, field_help, field_label, field_row};
 use crate::gui::{App, Page, icons};
-use crate::networking::types::capture_context::CaptureSourcePicklist;
+use crate::networking::types::capture_context::{CaptureSource, CaptureSourcePicklist};
 use crate::view::capture::{
     CaptureSetup, PacketChoice, RunState, RunningCapture, StartRequest, apply_start, capture_setup,
     start_error,
@@ -104,6 +104,8 @@ pub struct State {
     form: Option<Form>,
     start: Task<Result<(), String>>,
     file_dialog: Task<Option<String>>,
+    /// The file dialog of Ctrl+O and "Open another file": the file chosen is read right away
+    open_dialog: Task<Option<String>>,
     error: Option<String>,
     /// The start button of the top bar was clicked while this page was open
     start_from_top: bool,
@@ -119,6 +121,72 @@ impl State {
     pub fn starting(&self) -> bool {
         self.start.busy()
     }
+
+    /// Whether the source chosen on the page is a capture file; `None` before the page showed its
+    /// choices
+    pub fn chosen_file(&self) -> Option<bool> {
+        self.form
+            .as_ref()
+            .map(|f| f.source == CaptureSourcePicklist::File)
+    }
+}
+
+/// The icon and text of the buttons that start: a capture file is opened, the rest started
+pub fn start_button(t: Lang, file: bool) -> (egui::ImageSource<'static>, String) {
+    if file {
+        (icons::FILE, t.get("capture-open-file"))
+    } else {
+        (icons::PLAY, t.get("capture-start"))
+    }
+}
+
+/// The file dialog for a capture file to read at once (Ctrl+O, "Open another file"); not while a
+/// capture of an adapter or a collector runs, whose data would be lost
+pub fn open_file(app: &mut App, ctx: &egui::Context) {
+    if app.live.capturing {
+        let text = app.t.get("open-file-busy");
+        app.toast(text);
+        return;
+    }
+    app.pages.capture.open_dialog.start(ctx, pick_capture_file);
+}
+
+/// The file chosen in the dialog of `open_file`: an open file is closed, the new one read with the
+/// filter and the packet store of the settings
+pub fn poll_open(app: &mut App, ctx: &egui::Context) {
+    let Some(Some(path)) = app.pages.capture.open_dialog.take() else {
+        return;
+    };
+    let (running, file) = {
+        let state = app.engine.lock();
+        (
+            state.is_running(),
+            matches!(state.capture_source, CaptureSource::File(_)),
+        )
+    };
+    if running && !file {
+        // started while the dialog was open
+        let text = app.t.get("open-file-busy");
+        app.toast(text);
+        return;
+    }
+    if running {
+        app.engine.stop();
+    }
+    let mut request = Form::new(&capture_setup(app.t, &app.engine.lock())).request();
+    request.source = CaptureSourcePicklist::File;
+    request.file = path;
+    app.pages.capture.form = None;
+    app.go(Page::Capture);
+    start(app, ctx, request);
+}
+
+/// The file dialog for capture files
+fn pick_capture_file() -> Option<String> {
+    rfd::FileDialog::new()
+        .add_filter("PCAP", &["pcap", "pcapng", "cap"])
+        .pick_file()
+        .map(|p| p.display().to_string())
 }
 
 fn read(t: Lang, engine: &Engine) -> Snapshot {
@@ -209,6 +277,8 @@ enum Action {
     Overview,
     Pause,
     Stop,
+    /// Close the file and read another
+    OpenOther,
 }
 
 /// The card of the running capture: its state and duration, the facts, the buttons
@@ -227,6 +297,7 @@ fn running_card(app: &mut App, ui: &mut Ui) {
         ui,
         |ui| {
             let (tone, icon, id) = match run.state {
+                RunState::Running if run.file => (Tone::Ok, icons::FILE, "cap-reading"),
                 RunState::Running => (Tone::Ok, icons::CHECK_CIRCLE, "capture-running"),
                 RunState::Paused => (Tone::Warn, icons::PAUSE, "capture-state-paused"),
                 RunState::Finished => (Tone::Ok, icons::CHECK_CIRCLE, "capture-state-finished"),
@@ -247,7 +318,8 @@ fn running_card(app: &mut App, ui: &mut Ui) {
                 |ui| {
                     ui.spacing_mut().item_spacing.x = theme::SP2;
                     let mut action = None;
-                    if matches!(run.state, RunState::Running | RunState::Paused) {
+                    // a file is not paused, it is closed
+                    if !run.file && matches!(run.state, RunState::Running | RunState::Paused) {
                         let (icon, id) = if run.state == RunState::Paused {
                             (icons::PLAY, "capture-resume")
                         } else {
@@ -260,14 +332,42 @@ fn running_card(app: &mut App, ui: &mut Ui) {
                             action = Some(Action::Pause);
                         }
                     }
-                    let text = t.get("capture-stop");
-                    if widgets::icon_text_button(ui, Some(icons::STOP), &text, Kind::Danger, false)
+                    let (icon, text, kind, hint) = if run.file {
+                        (
+                            icons::X,
+                            "capture-close-file",
+                            Kind::Secondary,
+                            "capture-close-file-hint",
+                        )
+                    } else {
+                        (
+                            icons::STOP,
+                            "capture-stop",
+                            Kind::Danger,
+                            "capture-stop-hint",
+                        )
+                    };
+                    if widgets::icon_text_button(ui, Some(icon), &t.get(text), kind, false)
                         .clicked()
                     {
                         action = Some(Action::Stop);
                     }
+                    if run.file {
+                        let text = t.get("capture-open-other");
+                        if widgets::icon_text_button(
+                            ui,
+                            Some(icons::FOLDER),
+                            &text,
+                            Kind::Secondary,
+                            false,
+                        )
+                        .clicked()
+                        {
+                            action = Some(Action::OpenOther);
+                        }
+                    }
                     let p = palette(ui.ctx());
-                    let hint = widgets::small(t.get("capture-stop-hint")).color(p.text_3);
+                    let hint = widgets::small(t.get(hint)).color(p.text_3);
                     ui.add(egui::Label::new(hint).truncate());
                     action
                 },
@@ -288,6 +388,10 @@ fn running_card(app: &mut App, ui: &mut Ui) {
         Some(Action::Overview) => app.go(Page::Overview),
         Some(Action::Pause) => pause(app),
         Some(Action::Stop) => stop(app),
+        Some(Action::OpenOther) => {
+            let ctx = ui.ctx().clone();
+            open_file(app, &ctx);
+        }
         None => {}
     }
 }
@@ -678,26 +782,16 @@ fn setup(app: &mut App, ui: &mut Ui, from_top: bool) {
     let request = form.request();
     let busy = state.start.busy();
     let mut clicked = false;
+    let (icon, text) = start_button(t, form.source == CaptureSourcePicklist::File);
     let row = vec2(ui.available_width(), widgets::CONTROL_H);
     ui.allocate_ui_with_layout(row, Layout::right_to_left(Align::Center), |ui| {
         ui.add_enabled_ui(!busy, |ui| {
-            clicked = widgets::icon_text_button(
-                ui,
-                Some(icons::PLAY),
-                &t.get("capture-start"),
-                Kind::Primary,
-                false,
-            )
-            .clicked();
+            clicked =
+                widgets::icon_text_button(ui, Some(icon), &text, Kind::Primary, false).clicked();
         });
     });
     if pick_file {
-        state.file_dialog.start(&ctx, || {
-            rfd::FileDialog::new()
-                .add_filter("PCAP", &["pcap", "pcapng", "cap"])
-                .pick_file()
-                .map(|p| p.display().to_string())
-        });
+        state.file_dialog.start(&ctx, pick_capture_file);
     }
     if (clicked || from_top) && !busy {
         start(app, &ctx, request);

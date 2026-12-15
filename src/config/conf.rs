@@ -4,6 +4,7 @@
 use crate::config::capture::CaptureConf;
 use crate::config::config_device::ConfigDevice;
 use crate::config::config_updates::ConfigUpdates;
+use crate::config::export::ExportConf;
 use crate::config::export_pcap::ExportPcap;
 #[cfg(not(test))]
 use crate::config::favorite::FavoriteKey;
@@ -117,6 +118,9 @@ pub struct Conf {
     /// Access for AI assistants
     #[serde(deserialize_with = "deserialize_or_default")]
     pub mcp: McpConf,
+    /// The choices of the last export of packets
+    #[serde(deserialize_with = "deserialize_or_default")]
+    pub export: ExportConf,
 }
 
 impl Conf {
